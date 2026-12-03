@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 // ~/Code/ui-harness). Ships compiled JS, so it loads straight from node_modules.
 import {
   expectBackClosesOverlay,
+  expectBackGoesUp,
   expectCleanLayout,
   expectNoOccludedControls,
   expectRecoversFromMissingBundle,
@@ -425,6 +426,10 @@ async function mockApi(page: Page): Promise<void> {
 
 /** Every screen in the route table (`routes.json`), not only those a test opens. */
 for (const { route, url } of screens(routesFrom('e2e/routes.json'), {})) {
+  test(`back from ${route} as the first screen goes up`, async ({ page }) => {
+    await mockApi(page);
+    await expectBackGoesUp(page, url);
+  });
   test(`${route} lays out cleanly @ phone width`, async ({ page }, testInfo) => {
     await mockApi(page);
     await page.goto(url);
