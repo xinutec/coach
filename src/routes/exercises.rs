@@ -11,7 +11,7 @@ use crate::error::AppError;
 use crate::exercise::animation;
 use crate::exercise::image;
 use crate::exercise::repo;
-use crate::exercise::types::{Exercise, ExerciseDetail, ExercisePatch, NewExercise};
+use crate::exercise::types::{Exercise, ExerciseDetail};
 use crate::session::AuthUser;
 use crate::state::AppState;
 
@@ -112,26 +112,4 @@ pub async fn demo_loop(
         &clip.etag,
         &headers,
     ))
-}
-
-/// POST /api/exercises → add a custom movement.
-pub async fn create(
-    State(app): State<AppState>,
-    AuthUser(_user): AuthUser,
-    Json(body): Json<NewExercise>,
-) -> Result<Json<ExerciseDetail>, AppError> {
-    Ok(Json(repo::create(&app.pool, &body).await?))
-}
-
-/// PATCH /api/exercises/{id} → edit / (de)activate a movement.
-pub async fn patch(
-    State(app): State<AppState>,
-    AuthUser(_user): AuthUser,
-    Path(id): Path<i64>,
-    Json(body): Json<ExercisePatch>,
-) -> Result<Json<ExerciseDetail>, AppError> {
-    repo::patch(&app.pool, id, &body)
-        .await?
-        .map(Json)
-        .ok_or(AppError::NotFound)
 }

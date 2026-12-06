@@ -11,6 +11,9 @@ import { CoachApi } from '../../coach-api';
 import type { Category, Equipment, EquipmentOption, Location, Plate } from '../../models';
 import { EquipmentStore, LocationsStore, PlacesStore } from '../../stores/catalog';
 
+/** The step a range fills by when its box is left blank, shown there as the hint. */
+const RANGE_STEP = 2.5;
+
 const CATEGORY_LABEL: Record<Category, string> = {
   free_weight: 'Free weights',
   band: 'Bands',
@@ -73,6 +76,7 @@ export class LocationsPage {
   private equipmentStore = inject(EquipmentStore);
   private placesStore = inject(PlacesStore);
 
+  readonly rangeStep = String(RANGE_STEP);
   readonly locations = computed(() => this.locationsStore.value() ?? []);
   readonly equipment = computed(() => this.equipmentStore.value() ?? []);
   // health-detected places for the link picker (empty when the integration is off).
@@ -307,14 +311,16 @@ export class LocationsPage {
     });
   }
   /** Add a whole rack at once: from..to inclusive, in `step` increments. Lets a
-   *  full dumbbell set (e.g. 2.5–50 by 2.5) go in without tapping each weight. */
-  addRange(slug: string, fromRaw: string, toRaw: string, stepRaw: string): void {
+   *  full dumbbell set (e.g. 2.5–50 by 2.5) go in without tapping each weight. A
+   *  blank step is the 2.5 its box shows. Whether anything was filled, so the
+   *  caller keeps a refused range typed in. */
+  addRange(slug: string, fromRaw: string, toRaw: string, stepRaw: string): boolean {
     const from = Number.parseFloat(fromRaw);
     const to = Number.parseFloat(toRaw);
-    const step = Number.parseFloat(stepRaw);
-    if (![from, to, step].every(Number.isFinite)) return;
-    if (from <= 0 || step <= 0 || to < from) return;
-    if ((to - from) / step > 200) return; // guard a runaway range
+    const step = stepRaw.trim() === '' ? RANGE_STEP : Number.parseFloat(stepRaw);
+    if (![from, to, step].every(Number.isFinite)) return false;
+    if (from <= 0 || step <= 0 || to < from) return false;
+    if ((to - from) / step > 200) return false; // guard a runaway range
     this.mutate(slug, (s) => {
       const byW = new Map(s.weights.map((w, i) => [w, s.weightQty[i] ?? 0]));
       for (let w = from; w <= to + 1e-6; w += step) {
@@ -325,6 +331,19 @@ export class LocationsPage {
       s.weights = pairs.map(([w]) => w);
       s.weightQty = pairs.map(([, q]) => q);
     });
+    return true;
+  }
+  /** The Fill button: fill the range, and empty the boxes only if it took. */
+  fillRange(
+    slug: string,
+    from: HTMLInputElement,
+    to: HTMLInputElement,
+    step: HTMLInputElement,
+  ): void {
+    if (!this.addRange(slug, from.value, to.value, step.value)) return;
+    from.value = '';
+    to.value = '';
+    step.value = '';
   }
   removeWeight(slug: string, n: number): void {
     this.mutate(slug, (s) => {

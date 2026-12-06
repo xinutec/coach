@@ -144,18 +144,9 @@
                 type="number"
                 inputmode="decimal"
                 min="0"
-                placeholder="2.5"
+                [placeholder]="rangeStep"
               />
-              <button
-                type="button"
-                class="chip on"
-                (click)="
-                  addRange(slug, rF.value, rT.value, rS.value);
-                  rF.value = '';
-                  rT.value = '';
-                  rS.value = ''
-                "
-              >
+              <button type="button" class="chip on" (click)="fillRange(slug, rF, rT, rS)">
                 Fill
               </button>
             </div>

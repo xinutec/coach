@@ -1123,3 +1123,128 @@ async fn a_used_session_lasts_a_month_from_its_last_use() {
         "used, the session must last a month from now: {slid}"
     );
 }
+
+/// One user's data is never another's to read or change.
+mod per_user {
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode, header};
+    use coach::config::Config;
+    use coach::location::types::{EquipmentOption, NewLocation};
+    use coach::pacing::service;
+    use coach::state::AppState;
+    use coach::{location, routes, session};
+    use tower::ServiceExt;
+
+    fn cfg() -> Config {
+        Config {
+            database_url: String::new(),
+            session_secret: "test-secret".into(),
+            bind_addr: String::new(),
+            nc_base_url: "http://nc.invalid".into(),
+            nc_client_id: "id".into(),
+            nc_client_secret: "secret".into(),
+            nc_redirect_uri: "https://coach.example/auth/callback".into(),
+            static_dir: None,
+            catalog_dir: String::new(),
+            dev_login_user: None,
+            health_internal_url: None,
+            health_service_token: None,
+            git_sha: "test".into(),
+        }
+    }
+
+    /// The catalog is shared, so no signed-in user may create or edit its rows:
+    /// a rename or a deactivation would reach every other user.
+    #[tokio::test]
+    async fn nobody_can_rewrite_the_shared_catalog() {
+        let pool = super::fresh("catalog_writes").await;
+        let id = super::first_id(&pool).await;
+        let before = coach::exercise::repo::get(&pool, id)
+            .await
+            .unwrap()
+            .unwrap();
+        let signed = session::create_session(
+            &pool,
+            "test-secret",
+            &session::UserSession {
+                user_id: "someone".into(),
+                display_name: "Someone".into(),
+            },
+        )
+        .await
+        .unwrap();
+        let cookie = format!("{}={signed}", session::COOKIE_NAME);
+        let app = routes::router(AppState::new(pool.clone(), cfg(), reqwest::Client::new()));
+
+        let patch = app
+            .clone()
+            .oneshot(
+                Request::patch(format!("/api/exercises/{id}"))
+                    .header(header::COOKIE, &cookie)
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(r#"{"name":"Renamed","isActive":false}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(patch.status(), StatusCode::METHOD_NOT_ALLOWED);
+        let create = app
+            .oneshot(
+                Request::post("/api/exercises")
+                    .header(header::COOKIE, &cookie)
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from("{}"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(create.status(), StatusCode::METHOD_NOT_ALLOWED);
+
+        let after = coach::exercise::repo::get(&pool, id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(after.name, before.name);
+        assert_eq!(after.is_active, before.is_active);
+    }
+
+    /// Asking for a plan at someone else's location plans as if no location was
+    /// given: their weights must not reach it.
+    #[tokio::test]
+    async fn a_plan_never_reads_another_users_location() {
+        let pool = &super::fresh("foreign_location").await;
+        let theirs = location::repo::create(
+            pool,
+            "owner",
+            &NewLocation {
+                name: "Their gym".into(),
+                is_default: true,
+                room_for_power: true,
+                equipment: vec!["dumbbell".into()],
+                equipment_options: vec![EquipmentOption {
+                    slug: "dumbbell".into(),
+                    weights: vec![17.0, 19.0],
+                    ..Default::default()
+                }],
+                plates: vec![],
+                health_place_id: None,
+            },
+        )
+        .await
+        .unwrap();
+
+        let asks = |v: &coach::pacing::types::PacingNow| {
+            v.plan
+                .iter()
+                .map(|s| (s.exercise_id, serde_json::to_string(&s.ask).unwrap()))
+                .collect::<Vec<_>>()
+        };
+        let foreign = service::now(pool, "other", Some(theirs.id), None, Default::default())
+            .await
+            .unwrap();
+        let nowhere = service::now(pool, "other", None, None, Default::default())
+            .await
+            .unwrap();
+        assert_eq!(asks(&foreign), asks(&nowhere));
+    }
+}

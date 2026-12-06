@@ -91,11 +91,8 @@ fn spa(index: &str, path: &str) -> axum::response::Response {
 pub fn router(state: AppState) -> Router {
     let api = Router::new()
         .route("/me", get(api::me))
-        .route("/exercises", get(exercises::list).post(exercises::create))
-        .route(
-            "/exercises/{id}",
-            get(exercises::detail).patch(exercises::patch),
-        )
+        .route("/exercises", get(exercises::list))
+        .route("/exercises/{id}", get(exercises::detail))
         .route("/exercises/{id}/image", get(exercises::image))
         .route("/exercises/{id}/loop", get(exercises::demo_loop))
         .route(

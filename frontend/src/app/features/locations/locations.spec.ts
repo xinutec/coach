@@ -197,6 +197,22 @@ describe('adding a whole rack at once', () => {
     expect(p.weightQtyOf('dumbbell', 10)).toBe(2);
   });
 
+  // The step box shows 2.5 as its hint, so a blank step is read as the 2.5 the
+  // athlete was shown, not as no step at all.
+  it('reads a blank step as the 2.5 the box shows', () => {
+    const p = editing(page());
+    expect(p.addRange('dumbbell', '5', '10', '')).toBe(true);
+    expect(p.weightsOf('dumbbell')).toEqual([5, 7.5, 10]);
+  });
+
+  // The caller clears the boxes only on success, so a refused range stays typed
+  // in rather than vanishing as if it had worked.
+  it('says whether it filled anything', () => {
+    const p = editing(page());
+    expect(p.addRange('dumbbell', '10', '5', '1')).toBe(false);
+    expect(p.addRange('dumbbell', '5', '10', '5')).toBe(true);
+  });
+
   it("refuses a range that isn't one", () => {
     const p = editing(page());
     p.addRange('dumbbell', '10', '5', '1'); // backwards
