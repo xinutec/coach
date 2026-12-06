@@ -46,12 +46,12 @@ fn coarse_plates_give_coarse_steps() {
 }
 
 #[test]
-fn no_plates_falls_back_to_a_sane_step() {
-    // Bar weight known but no plates entered → default to a 1.25 kg plate so the
-    // bar still has a floor + a sane increment rather than pegging at the bar.
-    let loads = reachable_loads(20.0, &[], 1, None);
-    assert_eq!(loads.first().copied(), Some(20.0));
-    assert!(has(&loads, 22.5));
+fn no_plates_entered_is_the_bare_bar_alone() {
+    // The coach only offers weights you can build. A handle entered with no plates
+    // is a handle: assuming a rack of 1.25s would prescribe 12.5 kg to someone
+    // holding an empty 2 kg handle.
+    assert_eq!(reachable_loads(20.0, &[], 1, None), vec![20.0]);
+    assert_eq!(reachable_loads(2.0, &[], 2, Some(4)), vec![2.0]);
 }
 
 #[test]

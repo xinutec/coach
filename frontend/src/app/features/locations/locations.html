@@ -72,6 +72,9 @@
         @if (unloadedLine(); as line) {
           <p class="unloaded" role="status">{{ line }}</p>
         }
+        @if (platelessLine(); as line) {
+          <p class="unloaded" role="status">{{ line }}</p>
+        }
         @for (slug of weightedSlugs(); track slug) {
           <div class="spec-row">
             <div class="spec-name">{{ weightsLabel(slug) }}</div>

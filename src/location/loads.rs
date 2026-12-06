@@ -8,6 +8,7 @@
 //! - **A pair of dumbbells splits the discs,** so loads are per *exercise* (which knows
 //!   how many implements it uses), not per equipment.
 //! - **A sleeve is finite:** past `slots` discs a side, nothing more fits.
+//! - **No plates is no plates:** an implement with none entered is the bare implement.
 //!
 //! `qty: None` / `slots: None` mean "plenty", as in a gym.
 
@@ -21,10 +22,6 @@ pub struct Plate {
     pub qty: Option<u32>,
 }
 
-/// With no plates entered we fall back to the classic 1.25 kg plate (a 2.5 kg
-/// total step) so a bar still has a sane increment rather than pegging at the
-/// empty-bar weight.
-const DEFAULT_PLATE_KG: f64 = 1.25;
 /// Work in centikilograms (integer) so plate arithmetic is exact and hashable.
 const CENTI: f64 = 100.0;
 /// Cap the per-side sum we enumerate: 150 kg, in centikilograms. `implement + 2 *
@@ -42,16 +39,12 @@ pub fn reachable_loads(
     slots: Option<u32>,
 ) -> Vec<f64> {
     let implements = implements.max(1);
-    let fallback = [Plate {
-        kg: DEFAULT_PLATE_KG,
-        qty: None,
-    }];
-    let src: &[Plate] = if plates.is_empty() { &fallback } else { plates };
 
     // Per side, per implement: how many discs of each size can actually go on.
     // Owning `q` discs of a size means `q / implements` reach each dumbbell of the
-    // pair, and of those only whole pairs (`/ 2`) can be loaded symmetrically.
-    let per_side: Vec<(usize, u32)> = src
+    // pair, and of those only whole pairs (`/ 2`) can be loaded symmetrically. No
+    // plates entered is no plates: the bare implement, not an imagined rack of them.
+    let per_side: Vec<(usize, u32)> = plates
         .iter()
         .filter_map(|p| {
             let kg = natural((p.kg * CENTI).round());

@@ -266,6 +266,23 @@ export class LocationsPage {
       : '';
   });
 
+  /** A loadable bar or handle with nothing to put on it: the coach then offers its
+   *  own weight alone, so the form says so, and a forgotten plate list is noticed. */
+  readonly platelessLine = computed(() =>
+    this.loadableSlugs()
+      .filter(
+        (s) =>
+          this.barKgOf(s) !== null &&
+          this.platesOf(s).length === 0 &&
+          this.weightsOf(s).length === 0,
+      )
+      .map((s) => {
+        const noun = s === 'dumbbell' ? 'handle' : 'bar';
+        return `No plates added for ${this.equipLabel(s)}, so only the bare ${noun} is used.`;
+      })
+      .join(' '),
+  );
+
   /** A stack's weights are its pin positions, and you can't own "two of" one — so
    *  the dumbbell-pair language would be nonsense on a pulley. */
   isStack(slug: string): boolean {

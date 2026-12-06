@@ -359,6 +359,18 @@ describe('kit with nothing to load it', () => {
     expect(p.unloadedKit()).toEqual([]);
   });
 
+  // A handle with no plates is the handle alone: the coach offers its own weight and
+  // nothing more, which the form says, so a forgotten plate list is noticed.
+  it('says a handle with no plates is used bare', () => {
+    const p = editing(page());
+    p.setBar('dumbbell', '2');
+    expect(p.platelessLine()).toBe(
+      'No plates added for Dumbbell, so only the bare handle is used.',
+    );
+    p.addPlate('dumbbell', '1.25', '4');
+    expect(p.platelessLine()).toBe('');
+  });
+
   it('leaves kit that carries no weight out of it', () => {
     const p = editing(page(), 'pull_up_bar');
     expect(p.unloadedKit()).toEqual([]);
