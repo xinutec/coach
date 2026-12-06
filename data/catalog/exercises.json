@@ -778,7 +778,11 @@
         "role": "stabilizer"
       }
     ],
-    "equipment": []
+    "equipment": [],
+    "image": {
+      "file": "push_up_incline.jpg",
+      "type": "image/jpeg"
+    }
   },
   {
     "slug": "pull_up_bar",
