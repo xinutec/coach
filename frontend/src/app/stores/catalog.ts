@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 
 import { CachedResource } from '../shared/cached-resource';
 import { CoachApi } from '../coach-api';
@@ -52,12 +52,26 @@ export class PlacesStore extends CachedResource<DetectedPlace[]> {
   }
 }
 
+/** The latest sets History loads first, and how many more each "Show older" adds. */
+const SETS_PAGE = 100;
+const SETS_OLDER_PAGE = 200;
+
 /** Recent workout sets. */
 @Injectable({ providedIn: 'root' })
 export class SetsStore extends CachedResource<WorkoutSet[]> {
+  /** How many of the latest sets are loaded; grows a page at a time. */
+  readonly limit = signal(SETS_PAGE);
+
   constructor() {
     const api = inject(CoachApi);
-    super(() => api.sets(100));
+    // Read at each refresh, so a longer reach takes effect on the next load.
+    super(() => api.sets(this.limit()));
+  }
+
+  /** Reach further back: the next page of older sets on top of those loaded. */
+  showOlder(): void {
+    this.limit.update((n) => n + SETS_OLDER_PAGE);
+    this.refresh();
   }
 }
 

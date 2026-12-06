@@ -38,12 +38,12 @@ pub struct TelemetryEvent {
 /// one turning a single request into a log flood.
 const MAX_EVENTS: usize = 100;
 
-/// Longest label kept, in characters.
+/// Longest text kept from any field, in characters.
 ///
-/// Labels are verbatim UI text, so a pathological one would otherwise bloat a
-/// log line. Counted in `chars` rather than bytes so a multi-byte glyph is never
-/// split down the middle.
-const MAX_LABEL: usize = 160;
+/// The fields are client-supplied (a label is verbatim UI text), so a pathological
+/// one would otherwise bloat a log line. Counted in `chars` rather than bytes so a
+/// multi-byte glyph is never split down the middle.
+const MAX_TEXT: usize = 160;
 
 /// Format characters that are invisible or reorder what is displayed: zero-width
 /// characters (a label that reads as empty) and bidi overrides (U+202A–202E,
@@ -87,19 +87,37 @@ pub fn one_line(label: &str, max: usize) -> String {
         .collect()
 }
 
+/// An event's text as it may enter the log: every client-supplied string flattened
+/// by [`one_line`], the one place that does it.
+pub struct LogFields {
+    pub kind: String,
+    pub path: String,
+    pub label: String,
+}
+
+impl LogFields {
+    pub fn of(e: &TelemetryEvent) -> Self {
+        Self {
+            kind: one_line(&e.kind, MAX_TEXT),
+            path: one_line(&e.path, MAX_TEXT),
+            label: one_line(e.label.as_deref().unwrap_or_default(), MAX_TEXT),
+        }
+    }
+}
+
 /// `POST /api/telemetry`: fold the client's events into the log. Always 204 and
 /// best-effort; auth-gated, so every line is attributed.
 pub async fn record(
     AuthUser(user): AuthUser,
     Json(events): Json<Vec<TelemetryEvent>>,
 ) -> StatusCode {
-    for e in events.into_iter().take(MAX_EVENTS) {
-        let label = one_line(&e.label.unwrap_or_default(), MAX_LABEL);
+    for e in events.iter().take(MAX_EVENTS) {
+        let f = LogFields::of(e);
         tracing::info!(
             user = %user.user_id,
-            kind = %e.kind,
-            path = %e.path,
-            label = %label,
+            kind = %f.kind,
+            path = %f.path,
+            label = %f.label,
             at = e.at,
             "client-event"
         );

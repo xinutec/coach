@@ -237,6 +237,12 @@ weighted lift *has* a load and a carry *has* both a weight and a time.
   drop to, so a back-off takes reps off the ask instead — below the mode's range floor
   if that is what it takes. The floor is a style preference; a set you cannot finish
   is not.
+
+  The **first working weight** (no rung yet, as after a calibration) is the owned
+  weight nearest the one that puts the top of the range in reach, unless that rounds
+  up past where even the bottom of the range can be done. Then it is the heaviest
+  weight where it can. On a coarse rack the nearest weight can be your max, and
+  "40 kg × 1" is a test, not a working set.
 - **Reps:** climb the range off the decayed best.
 
   **The range depends on what the lift is for** (`dose::Lift`). A power lift (a

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -60,7 +61,11 @@ interface Harness {
   sets: WorkoutSet[];
 }
 
-function history(sets: WorkoutSet[] = [], exercises: Exercise[] = [exercise(1)]): Harness {
+function history(
+  sets: WorkoutSet[] = [],
+  exercises: Exercise[] = [exercise(1)],
+  store: { limit?: number; showOlder?: () => void } = {},
+): Harness {
   const deleted: number[] = [];
   let held = sets;
   TestBed.configureTestingModule({
@@ -80,6 +85,8 @@ function history(sets: WorkoutSet[] = [], exercises: Exercise[] = [exercise(1)])
           value: () => held,
           loaded: () => true,
           refresh: vi.fn(),
+          limit: signal(store.limit ?? 100),
+          showOlder: store.showOlder ?? vi.fn(),
           patch: (f: (list: WorkoutSet[]) => WorkoutSet[]) => {
             held = f(held);
           },
@@ -103,6 +110,28 @@ function history(sets: WorkoutSet[] = [], exercises: Exercise[] = [exercise(1)])
 
 afterEach(() => {
   TestBed.resetTestingModule();
+});
+
+// --- how far back it reaches ------------------------------------------------
+
+describe('older sets', () => {
+  // History loads the latest sets; when it got as many as it asked for there may
+  // be more, so it offers them rather than ending as if that were everything.
+  const two = [set('2026-07-06T10:00:00'), set('2026-07-05T10:00:00', { id: 2 })];
+
+  it('are offered when the page came back full', () => {
+    expect(history(two, undefined, { limit: 2 }).page.canShowOlder()).toBe(true);
+  });
+
+  it('are not offered when the page came back short, which is everything', () => {
+    expect(history(two.slice(1), undefined, { limit: 2 }).page.canShowOlder()).toBe(false);
+  });
+
+  it('are fetched on request', () => {
+    const showOlder = vi.fn();
+    history([set('2026-07-06T10:00:00')], undefined, { limit: 1, showOlder }).page.showOlder();
+    expect(showOlder).toHaveBeenCalledOnce();
+  });
 });
 
 // --- which day a set belongs to --------------------------------------------

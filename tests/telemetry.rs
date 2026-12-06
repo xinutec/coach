@@ -68,3 +68,21 @@ fn a_bidi_override_cannot_disguise_what_the_line_says() {
     );
     assert_eq!(flat, "Save Delete");
 }
+
+/// Every field the client sends reaches the log through the same flattening, not
+/// only the label: a newline in `path` or `kind` forges a line just as well.
+#[test]
+fn no_field_of_an_event_can_forge_a_log_line() {
+    use coach::routes::telemetry::{LogFields, TelemetryEvent};
+    let e = TelemetryEvent {
+        kind: "tap\nclient-event kind=nav".into(),
+        path: "/today\r\nclient-event forged".into(),
+        label: Some("Log\nset".into()),
+        at: 0,
+    };
+    let f = LogFields::of(&e);
+    for v in [&f.kind, &f.path, &f.label] {
+        assert!(!v.contains(['\n', '\r']), "{v:?}");
+    }
+    assert_eq!(f.path, "/today client-event forged");
+}

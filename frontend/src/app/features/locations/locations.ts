@@ -9,6 +9,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { scaffoldTitle } from '@xinutec/ui-scaffold';
 import { CoachApi } from '../../coach-api';
 import type { Category, Equipment, EquipmentOption, Location, Plate } from '../../models';
+import { serverMessage } from '../../shared/narrow';
 import { EquipmentStore, LocationsStore, PlacesStore } from '../../stores/catalog';
 
 /** The step a range fills by when its box is left blank, shown there as the hint. */
@@ -99,6 +100,8 @@ export class LocationsPage {
   readonly formPlates = signal<PlateForm[]>([]);
   readonly formHealthPlaceId = signal<number | null>(null);
   readonly saving = signal(false);
+  /** Why the last save was refused, in the server's words. */
+  readonly saveError = signal<string | null>(null);
 
   /** Equipment grouped by category, in a stable order, for the picker. */
   readonly grouped = computed(() => {
@@ -461,13 +464,17 @@ export class LocationsPage {
       healthPlaceId: this.formHealthPlaceId(),
     };
     this.saving.set(true);
+    this.saveError.set(null);
     const done = {
       next: () => {
         this.saving.set(false);
         this.editingId.set(null);
         this.reload();
       },
-      error: () => this.saving.set(false),
+      error: (err: unknown) => {
+        this.saving.set(false);
+        this.saveError.set(serverMessage(err) ?? "That didn't save. Try again.");
+      },
     };
     if (id === 0) this.api.createLocation(body).subscribe(done);
     else this.api.patchLocation(id, body).subscribe(done);

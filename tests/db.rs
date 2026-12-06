@@ -624,6 +624,62 @@ async fn a_catalog_correction_reaches_an_already_seeded_row() {
     );
 }
 
+/// The same for the muscle taxonomy: a muscle renamed or moved to another group in
+/// the catalog reaches a database seeded before the change, as an exercise does.
+#[tokio::test]
+async fn a_muscle_correction_reaches_an_already_seeded_row() {
+    let pool = fresh("reconcile_muscles").await;
+    let (slug, name, group): (String, String, i64) =
+        sqlx::query_as("SELECT slug, name, muscle_group_id FROM muscles ORDER BY id LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let (other_group,): (i64,) =
+        sqlx::query_as("SELECT id FROM muscle_groups WHERE id <> ? ORDER BY id LIMIT 1")
+            .bind(group)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let (group_slug, group_name): (String, String) =
+        sqlx::query_as("SELECT slug, name FROM muscle_groups WHERE id = ?")
+            .bind(group)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    // Stale rows: a name, a group and a group name the catalog has since corrected.
+    sqlx::query("UPDATE muscles SET name = 'stale', muscle_group_id = ? WHERE slug = ?")
+        .bind(other_group)
+        .bind(&slug)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE muscle_groups SET name = 'stale' WHERE slug = ?")
+        .bind(&group_slug)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE catalog_state SET catalog_hash = 'stale' WHERE id = 1")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    seed::run(&pool, &catalog_dir()).await.expect("re-seeding");
+
+    let after: (String, i64) =
+        sqlx::query_as("SELECT name, muscle_group_id FROM muscles WHERE slug = ?")
+            .bind(&slug)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(after, (name, group), "the muscle row kept its stale values");
+    let (g_after,): (String,) = sqlx::query_as("SELECT name FROM muscle_groups WHERE slug = ?")
+        .bind(&group_slug)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(g_after, group_name, "the group row kept its stale name");
+}
+
 /// An unchanged catalog must not re-seed — the gate is what keeps normal boots
 /// fast, and a gate that never fires is a gate that isn't there.
 #[tokio::test]
@@ -1145,6 +1201,136 @@ mod sign_in {
         .await;
         assert_eq!(out.status(), StatusCode::NO_CONTENT);
         assert_removed_at_root(&out, session::COOKIE_NAME);
+    }
+
+    /// Signing in on a browser that still holds an older session must leave it
+    /// holding the new one. The renewal layer slides the cookie it was sent; if it
+    /// sends that back after the callback set the new one, the browser keeps the
+    /// last, and whoever signed in before stays signed in.
+    #[tokio::test]
+    async fn signing_in_over_an_old_session_keeps_the_new_one() {
+        let pool = super::fresh("sign_in_over").await;
+        let cfg = Config {
+            database_url: String::new(),
+            session_secret: "test-secret".into(),
+            bind_addr: String::new(),
+            nc_base_url: nextcloud().await,
+            nc_client_id: "id".into(),
+            nc_client_secret: "secret".into(),
+            nc_redirect_uri: "https://coach.example/auth/callback".into(),
+            static_dir: None,
+            catalog_dir: String::new(),
+            dev_login_user: None,
+            health_internal_url: None,
+            health_service_token: None,
+            git_sha: "test".into(),
+        };
+        // An old session, due for renewal: it expires within the renewal interval.
+        let old = session::create_session(
+            &pool,
+            "test-secret",
+            &session::UserSession {
+                user_id: "someone-else".into(),
+                display_name: "Someone else".into(),
+            },
+        )
+        .await
+        .unwrap();
+        let old_id = session::verify_value("test-secret", &old).unwrap();
+        sqlx::query("UPDATE sessions SET expires_at = ? WHERE id = ?")
+            .bind(chrono::Utc::now().naive_utc() + chrono::Duration::days(1))
+            .bind(&old_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let old_pair = format!("{}={old}", session::COOKIE_NAME);
+        let app = routes::router(AppState::new(pool, cfg, reqwest::Client::new()));
+
+        let login = send(&app, Request::get("/login").body(Body::empty()).unwrap()).await;
+        let pending = pair(&login, pending_login::COOKIE_NAME);
+        let to_nc = login.headers()[header::LOCATION].to_str().unwrap();
+        let state = url::Url::parse(to_nc)
+            .unwrap()
+            .query_pairs()
+            .find(|(k, _)| k == "state")
+            .map(|(_, v)| v.into_owned())
+            .expect("the authorize URL carries a state");
+        let back = send(
+            &app,
+            Request::get(format!("/auth/callback?code=granted&state={state}"))
+                .header(header::COOKIE, format!("{pending}; {old_pair}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert!(back.status().is_redirection(), "{}", back.status());
+        // The browser applies Set-Cookie lines in order; the last one for the
+        // session is what it keeps.
+        let kept = back
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .rev()
+            .map(|v| v.to_str().unwrap().to_owned())
+            .find(|l| l.starts_with(&format!("{}=", session::COOKIE_NAME)))
+            .expect("a session cookie is set");
+        assert!(
+            !kept.starts_with(&old_pair),
+            "the old session was sent back last: {kept}"
+        );
+    }
+    /// A used session goes back renewed on an ordinary request, so the browser's
+    /// cookie lives as long as the session does.
+    #[tokio::test]
+    async fn a_used_session_goes_back_renewed() {
+        let pool = super::fresh("renewed").await;
+        let cfg = Config {
+            database_url: String::new(),
+            session_secret: "test-secret".into(),
+            bind_addr: String::new(),
+            nc_base_url: "http://nc.invalid".into(),
+            nc_client_id: "id".into(),
+            nc_client_secret: "secret".into(),
+            nc_redirect_uri: "https://coach.example/auth/callback".into(),
+            static_dir: None,
+            catalog_dir: String::new(),
+            dev_login_user: None,
+            health_internal_url: None,
+            health_service_token: None,
+            git_sha: "test".into(),
+        };
+        let signed = session::create_session(
+            &pool,
+            "test-secret",
+            &session::UserSession {
+                user_id: "u".into(),
+                display_name: "U".into(),
+            },
+        )
+        .await
+        .unwrap();
+        let id = session::verify_value("test-secret", &signed).unwrap();
+        sqlx::query("UPDATE sessions SET expires_at = ? WHERE id = ?")
+            .bind(chrono::Utc::now().naive_utc() + chrono::Duration::days(1))
+            .bind(&id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let app = routes::router(AppState::new(pool, cfg, reqwest::Client::new()));
+        let res = send(
+            &app,
+            Request::get("/api/me")
+                .header(header::COOKIE, format!("{}={signed}", session::COOKIE_NAME))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(res.status(), StatusCode::OK);
+        assert!(
+            cookie_line(&res, session::COOKIE_NAME)
+                .starts_with(&format!("{}={signed}", session::COOKIE_NAME)),
+            "the renewed cookie goes back"
+        );
     }
 }
 

@@ -232,19 +232,26 @@ pub async fn run(pool: &MySqlPool, catalog_dir: &str) -> Result<()> {
         .await?;
     }
 
-    // Muscle groups, then muscles (group resolved by slug).
+    // Muscle groups, then muscles (group resolved by slug). Reconciled like the
+    // rest: a muscle moved to another group in the catalog must move here too, or
+    // the coach credits its sets to the wrong group.
     for g in read_json::<Vec<SeedGroup>>(&dir.join("muscle-groups.json"))? {
-        sqlx::query("INSERT IGNORE INTO muscle_groups (slug, name, region) VALUES (?, ?, ?)")
-            .bind(&g.slug)
-            .bind(&g.name)
-            .bind(&g.region)
-            .execute(pool)
-            .await?;
+        sqlx::query(
+            "INSERT INTO muscle_groups (slug, name, region) VALUES (?, ?, ?) \
+             ON DUPLICATE KEY UPDATE name = VALUES(name), region = VALUES(region)",
+        )
+        .bind(&g.slug)
+        .bind(&g.name)
+        .bind(&g.region)
+        .execute(pool)
+        .await?;
     }
     for m in read_json::<Vec<SeedMuscle>>(&dir.join("muscles.json"))? {
         sqlx::query(
-            "INSERT IGNORE INTO muscles (slug, name, muscle_group_id, function) \
-             SELECT ?, ?, id, ? FROM muscle_groups WHERE slug = ?",
+            "INSERT INTO muscles (slug, name, muscle_group_id, function) \
+             SELECT ?, ?, id, ? FROM muscle_groups WHERE slug = ? \
+             ON DUPLICATE KEY UPDATE name = VALUES(name), \
+               muscle_group_id = VALUES(muscle_group_id), function = VALUES(function)",
         )
         .bind(&m.slug)
         .bind(&m.name)

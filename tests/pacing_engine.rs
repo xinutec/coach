@@ -4042,6 +4042,34 @@ fn after_the_rest_the_movement_returns_eased() {
     );
 }
 
+// ---- the first working weight ----
+
+// The first work after a calibration enters at a weight the rep range can be
+// worked at. Snapping to the nearest owned weight can round up past the target
+// to one the athlete has only just managed once: on a coarse rack (20, 40, 60) a
+// 40 kg single asked back as "40 kg × 1" is a max test, not a working set.
+#[test]
+fn the_first_working_weight_leaves_the_rep_range_reachable() {
+    let out = evaluate(
+        &PacingInput {
+            groups: back_only(),
+            exercise_loads: BTreeMap::from([(ExerciseId(5), vec![20.0, 40.0, 60.0])]),
+            ..input(
+                Mode::Balanced,
+                vec![barbell_row()],
+                vec![wset(5, days_ago(3), 40.0, 1)],
+                None,
+                None,
+            )
+        },
+        now(),
+    );
+    let card = work_for(&out, 5);
+    assert_eq!(card.kind, SuggestionKind::Work);
+    assert_eq!(card.ask.load_kg(), Some(20.0), "{:?}", card.ask);
+    assert!(card.ask.rep_low().is_some_and(|r| r >= 5), "{:?}", card.ask);
+}
+
 // ---- "can't do one yet" ----
 
 /// The real catalog's shape: every push-up rung is one family, "Push-up".
@@ -4102,6 +4130,38 @@ fn a_movement_too_hard_for_now_hands_its_slot_to_the_easier_rung() {
             RestReason::TooHard,
             (days_ago(1) + Duration::days(TOO_HARD_REST_DAYS)).date()
         )]
+    );
+}
+
+// A movement that has topped out steps up only to a rung that is offered. While
+// the next rung waits ("can't do one yet"), stepping aside to it would leave
+// neither on the card; the topped rung stays and keeps the group trained.
+#[test]
+fn a_topped_rung_stays_while_the_next_one_waits() {
+    let knee_sessions: Vec<SetRec> = [12, 8, 4]
+        .iter()
+        .flat_map(|d| {
+            [
+                bset(4, days_ago(*d), 12),
+                bset(4, days_ago(*d) + Duration::minutes(5), 12),
+            ]
+        })
+        .collect();
+    let out = evaluate(
+        &PacingInput {
+            too_hard: BTreeMap::from([(ExerciseId(2), days_ago(1))]),
+            ..input(Mode::Balanced, push_up_family(), knee_sessions, None, None)
+        },
+        now(),
+    );
+    let ids = plan_ids(&out);
+    assert!(
+        ids.contains(&ExerciseId(4)),
+        "the knee push-up stays: {ids:?}"
+    );
+    assert!(
+        !ids.contains(&ExerciseId(2)),
+        "the push-up still waits: {ids:?}"
     );
 }
 

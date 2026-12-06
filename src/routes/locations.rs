@@ -24,6 +24,9 @@ pub async fn create(
     AuthUser(user): AuthUser,
     Json(body): Json<NewLocation>,
 ) -> Result<Json<Location>, AppError> {
+    if let Some(problem) = body.problem() {
+        return Err(AppError::BadRequest(problem));
+    }
     Ok(Json(repo::create(&app.pool, &user.user_id, &body).await?))
 }
 
@@ -34,6 +37,9 @@ pub async fn patch(
     Path(id): Path<i64>,
     Json(body): Json<LocationPatch>,
 ) -> Result<Json<Location>, AppError> {
+    if let Some(problem) = body.problem() {
+        return Err(AppError::BadRequest(problem));
+    }
     repo::patch(&app.pool, &user.user_id, id, &body)
         .await?
         .map(Json)

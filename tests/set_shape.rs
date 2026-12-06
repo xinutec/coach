@@ -187,3 +187,19 @@ fn a_carry_across_the_county_is_not_a_set() {
             .is_err()
     );
 }
+
+/// A note is stored in a 255-character column: past it the database refuses the
+/// row, and a bare 500 reads as "that didn't save" with no reason. Counted in
+/// characters, as the column is, so a note in any script gets its full length.
+#[test]
+fn a_note_fits_its_column_or_is_refused_with_the_reason() {
+    let with_note = |n: usize| NewSet {
+        note: Some("é".repeat(n)),
+        ..set(Some(10), None, None)
+    };
+    assert!(with_note(255).validate(Metric::Reps).is_ok());
+    assert_eq!(
+        with_note(256).validate(Metric::Reps).err(),
+        Some("a note is at most 255 characters")
+    );
+}

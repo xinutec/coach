@@ -29,8 +29,12 @@ pub async fn now(
     AuthUser(user): AuthUser,
     Query(q): Query<NowQuery>,
 ) -> Result<Json<PacingNow>, AppError> {
-    let readiness = fetch_readiness(&app, &user.user_id).await;
-    let readiness_history = fetch_readiness_history(&app, &user.user_id).await;
+    // Independent calls, each with its own timeout: waited on together, a slow
+    // health costs one timeout, not two.
+    let (readiness, readiness_history) = tokio::join!(
+        fetch_readiness(&app, &user.user_id),
+        fetch_readiness_history(&app, &user.user_id),
+    );
     Ok(Json(
         service::now(
             &app.pool,

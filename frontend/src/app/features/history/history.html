@@ -43,3 +43,8 @@
     }
   }
 }
+
+<!-- The latest sets load first; when the page came back full there may be more. -->
+@if (canShowOlder()) {
+  <button mat-button class="older" (click)="showOlder()">Show older</button>
+}

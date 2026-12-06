@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Sheets } from '@xinutec/ui-scaffold';
-import { NEVER, of } from 'rxjs';
+import { NEVER, Subject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CoachApi } from '../../coach-api';
@@ -571,6 +571,46 @@ describe('the reasoning toggle', () => {
     expect(t.isWhyOpen(2)).toBe(false);
     t.toggleWhy(1);
     expect(t.isWhyOpen(1)).toBe(false);
+  });
+});
+
+describe('the set behind an estimate', () => {
+  // The engine's times are the athlete's own local clock, not UTC: read as UTC,
+  // a late set lands on the next day wherever the clock is ahead of UTC (and an
+  // early one on the day before where it is behind).
+  it("names the day it was logged on, in the athlete's time", () => {
+    const line = card().describeSource({
+      setId: 1,
+      loggedAt: '2026-07-07T23:30:00',
+      loadKg: 40,
+      reps: 5,
+      holdS: null,
+    });
+    expect(line).toMatch(/\b7\b/);
+    expect(line).not.toMatch(/\b8\b/);
+  });
+});
+
+describe('replies arriving out of order', () => {
+  // Switching location re-plans; if the reply for the location just left arrives
+  // after the one for the new location, the page must not show the old plan under
+  // the new name. Only the latest request may set the plan.
+  it('keeps the plan of the latest request', () => {
+    const replies: Subject<PacingNow>[] = [];
+    const t = card([], {
+      pacingNow: () => {
+        const r = new Subject<PacingNow>();
+        replies.push(r);
+        return r;
+      },
+    });
+    const sent = replies.length;
+    t.reloadPacing(); // for the location left behind
+    t.reloadPacing(); // for the one chosen
+    const [old, latest] = replies.slice(sent);
+    latest?.next(pacing({ reason: 'new' }));
+    old?.next(pacing({ reason: 'old' }));
+    expect(t.pacing()?.reason).toBe('new');
   });
 });
 

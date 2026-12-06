@@ -33,6 +33,8 @@ export class HistoryPage {
     () => new Map((this.allExercisesStore.value() ?? []).map((e) => [e.id, e])),
   );
   readonly loading = computed(() => !this.setsStore.loaded() || !this.allExercisesStore.loaded());
+  /** The page came back full, so older sets may exist beyond it. */
+  readonly canShowOlder = computed(() => this.sets().length >= this.setsStore.limit());
   // Which day groups are expanded (terse by default; newest opens on load).
   readonly expanded = signal<Set<string>>(new Set());
   /** Which movements are opened down to their individual sets. The grouped line
@@ -92,6 +94,10 @@ export class HistoryPage {
   reload(): void {
     this.setsStore.refresh();
     this.allExercisesStore.refresh();
+  }
+
+  showOlder(): void {
+    this.setsStore.showOlder();
   }
 
   isOpen(key: string): boolean {

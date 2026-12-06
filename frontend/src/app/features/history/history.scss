@@ -91,3 +91,9 @@
   font: var(--mat-sys-label-medium);
   color: var(--mat-sys-on-surface-variant);
 }
+
+// "Show older": below the last day, centred, with room above it.
+.older {
+  display: block;
+  margin: 1rem auto 0;
+}

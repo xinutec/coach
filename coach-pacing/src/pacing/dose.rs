@@ -131,7 +131,7 @@ pub fn weighted_ask(
             return (inv.lightest(), range.low);
         };
         let reserve = reserve(advance);
-        let load = inv.snap(load_for(e, f64::from(range.high), reserve));
+        let load = working_load(inv, e, range, reserve);
         let low = whole(libm::floor(reps_at(e, load, reserve))).clamp(1, range.high);
         return (load, low);
     };
@@ -154,7 +154,7 @@ pub fn weighted_ask(
         // reserve.
         let stepped = inv.next_above(inv.snap(r.load));
         let load = match e1rm {
-            Some(e) => stepped.max(inv.snap(load_for(e, f64::from(range.high), reserve(advance)))),
+            Some(e) => stepped.max(working_load(inv, e, range, reserve(advance))),
             None => stepped,
         };
         return (load, range.low);
@@ -166,6 +166,23 @@ pub fn weighted_ask(
         inv.snap(r.load),
         (aim - eased_reps(recovered)).clamp(1, range.high),
     )
+}
+
+/// The owned weight to work a rep range at, from an estimate: the one nearest the
+/// load that puts the top of the range in reach, unless that rounds up past where
+/// even the bottom of the range can be done. Then the heaviest weight where it can,
+/// or the lightest owned. On a coarse rack the nearest weight can be the athlete's
+/// max, and "40 kg × 1" is a test, not a working set.
+fn working_load(inv: &Inventory, e1rm: f64, range: RepTarget, reserve: f64) -> f64 {
+    let reachable = |w: f64| reps_at(e1rm, w, reserve) >= f64::from(range.low);
+    let nearest = inv.snap(load_for(e1rm, f64::from(range.high), reserve));
+    if reachable(nearest) {
+        return nearest;
+    }
+    inv.rungs()
+        .rev()
+        .find(|w| reachable(*w))
+        .unwrap_or_else(|| inv.lightest())
 }
 
 /// What a lift is for, which decides how many reps it is trained at: a ballistic lift

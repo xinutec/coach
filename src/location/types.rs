@@ -173,3 +173,44 @@ pub struct LocationPatch {
 fn room_by_default() -> bool {
     true
 }
+
+/// The longest name `locations.name` holds, in characters.
+const NAME_MAX: usize = 128;
+/// The longest band label `location_equipment_option.label` holds.
+const LABEL_MAX: usize = 40;
+
+/// What makes a name unstorable, said to the athlete, or `None`.
+fn name_problem(name: &str) -> Option<String> {
+    if name.trim().is_empty() {
+        return Some("A location needs a name.".into());
+    }
+    (name.chars().count() > NAME_MAX)
+        .then(|| format!("A location name is at most {NAME_MAX} characters."))
+}
+
+/// The same for the kit's specifics: a band label longer than its column holds.
+fn options_problem(options: &[EquipmentOption]) -> Option<String> {
+    options
+        .iter()
+        .flat_map(|o| &o.labels)
+        .any(|l| l.chars().count() > LABEL_MAX)
+        .then(|| format!("A band name is at most {LABEL_MAX} characters."))
+}
+
+impl NewLocation {
+    /// What makes this unstorable, or `None`: text past what its column holds would
+    /// otherwise reach the database and come back as a bare error.
+    pub fn problem(&self) -> Option<String> {
+        name_problem(&self.name).or_else(|| options_problem(&self.equipment_options))
+    }
+}
+
+impl LocationPatch {
+    /// The same check, for the fields this patch carries.
+    pub fn problem(&self) -> Option<String> {
+        self.name
+            .as_deref()
+            .and_then(name_problem)
+            .or_else(|| self.equipment_options.as_deref().and_then(options_problem))
+    }
+}

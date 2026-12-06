@@ -8,7 +8,12 @@
   <div class="editor">
     <mat-form-field appearance="outline">
       <mat-label>Name</mat-label>
-      <input matInput [ngModel]="formName()" (ngModelChange)="formName.set($event)" />
+      <input
+        matInput
+        maxlength="128"
+        [ngModel]="formName()"
+        (ngModelChange)="formName.set($event)"
+      />
     </mat-form-field>
 
     <mat-slide-toggle [ngModel]="formDefault()" (ngModelChange)="formDefault.set($event)">
@@ -272,6 +277,7 @@
                 <input
                   #lIn
                   class="spec-in wide"
+                  maxlength="40"
                   placeholder="e.g. light"
                   (keyup.enter)="addLabel(slug, lIn.value); lIn.value = ''"
                   (blur)="addLabel(slug, lIn.value); lIn.value = ''"
@@ -291,6 +297,9 @@
       </div>
     }
 
+    @if (saveError(); as e) {
+      <p class="error" role="alert">{{ e }}</p>
+    }
     <div class="actions">
       <button mat-button (click)="cancel()">Cancel</button>
       <button mat-flat-button [disabled]="saving()" (click)="save()">Save</button>

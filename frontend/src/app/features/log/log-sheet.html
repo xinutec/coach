@@ -55,7 +55,7 @@
 
   <mat-form-field appearance="outline">
     <mat-label>Note (optional)</mat-label>
-    <input matInput [(ngModel)]="note" />
+    <input matInput maxlength="255" [(ngModel)]="note" />
   </mat-form-field>
 
   @if (error(); as e) {

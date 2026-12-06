@@ -1,5 +1,6 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CoachApi } from '../../coach-api';
@@ -63,12 +64,15 @@ const api = {
   created: [] as NewLocation[],
   patched: [] as { id: number; body: NewLocation }[],
   deleted: [] as number[],
+  /** When set, a save is refused with this server message. */
+  refuse: null as string | null,
 };
 
 function page(locations: Location[] = []): LocationsPage {
   api.created = [];
   api.patched = [];
   api.deleted = [];
+  api.refuse = null;
   TestBed.configureTestingModule({
     providers: [
       {
@@ -79,7 +83,11 @@ function page(locations: Location[] = []): LocationsPage {
           placesDetected: () => of([]),
           createLocation: (body: NewLocation) => {
             api.created.push(body);
-            return of(location());
+            return api.refuse === null
+              ? of(location())
+              : throwError(
+                  () => new HttpErrorResponse({ status: 400, error: { error: api.refuse } }),
+                );
           },
           patchLocation: (id: number, body: NewLocation) => {
             api.patched.push({ id, body });
@@ -321,6 +329,17 @@ describe('un-selecting a piece of kit', () => {
     p.toggleEquip('dumbbell');
     p.toggleEquip('dumbbell');
     expect(p.weightsOf('dumbbell')).toEqual([]);
+  });
+});
+
+describe('a save the server refuses', () => {
+  // A refused save that only stops the spinner reads as ignored; the page says why.
+  it('says why', () => {
+    const p = editing(page());
+    api.refuse = 'A location name is at most 128 characters.';
+    p.save();
+    expect(p.saveError()).toBe('A location name is at most 128 characters.');
+    expect(p.saving()).toBe(false);
   });
 });
 

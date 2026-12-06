@@ -46,6 +46,9 @@ pub struct NewSet {
     pub confirm_load: Option<bool>,
 }
 
+/// The longest note `workout_sets.note` holds, in characters.
+const NOTE_MAX: usize = 255;
+
 /// A request body that has been checked, and so can be written.
 ///
 /// [`repo::create`] takes this rather than a [`NewSet`], which is what makes the
@@ -74,6 +77,14 @@ impl NewSet {
         // docs/trainer.md — but an import may bring one.)
         if self.rpe.is_some_and(|r| !(1..=10).contains(&r)) {
             return Err("RPE is 1-10");
+        }
+        // The column holds 255 characters; past it the database refuses the row.
+        if self
+            .note
+            .as_ref()
+            .is_some_and(|n| n.chars().count() > NOTE_MAX)
+        {
+            return Err("a note is at most 255 characters");
         }
         Ok(ValidSet {
             exercise_id: self.exercise_id,

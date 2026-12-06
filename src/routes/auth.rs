@@ -217,7 +217,17 @@ pub(crate) async fn renew_session(
         None => false,
     };
     let mut res = next.run(req).await;
+    // A handler that set or removed the session cookie itself (sign-in, logout) has
+    // the last word: the browser keeps the last Set-Cookie, so appending the old one
+    // after a new sign-in would keep the previous user signed in.
+    let prefix = format!("{COOKIE_NAME}=");
+    let handler_set_it = res
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .any(|v| v.to_str().is_ok_and(|l| l.starts_with(&prefix)));
     if renewed
+        && !handler_set_it
         && let Some(v) = signed
         && let Ok(h) = axum::http::HeaderValue::from_str(&session_cookie(v).to_string())
     {

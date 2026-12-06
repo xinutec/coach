@@ -699,6 +699,11 @@ fn candidates<'a>(
         } else {
             continue;
         };
+        // A resting rung ("this hurts", "can't do one yet") takes no slot, so stepping
+        // aside to it would leave neither on the card: stay where you are until it's back.
+        if hurts.resting.contains(&next.id) {
+            continue;
+        }
         stepped_aside.insert(ex.id);
         if matches!(
             ability::confidence_of(abilities, next.id),

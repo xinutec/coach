@@ -63,13 +63,14 @@ pub struct RecentQuery {
     pub limit: Option<i64>,
 }
 
-/// GET /api/sets → most-recent sets first (limit default 50, max 500).
+/// GET /api/sets → most-recent sets first (limit default 50, max 5000: years of
+/// training, so History can page back through the whole log).
 pub async fn list(
     State(app): State<AppState>,
     AuthUser(user): AuthUser,
     Query(q): Query<RecentQuery>,
 ) -> Result<Json<Vec<WorkoutSet>>, AppError> {
-    let limit = q.limit.unwrap_or(50).clamp(1, 500);
+    let limit = q.limit.unwrap_or(50).clamp(1, 5000);
     Ok(Json(
         repo::list_recent(&app.pool, &user.user_id, limit).await?,
     ))

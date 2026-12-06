@@ -140,9 +140,10 @@ export class Today {
 
   readonly askLoadKg = askLoadKg;
 
-  /** The set behind the estimate, in the terms it was logged in. */
+  /** The set behind the estimate, in the terms it was logged in. Its time is the
+   *  engine's, already the athlete's local clock, so it is read as local, not UTC. */
   describeSource(src: EstimateSource): string {
-    const when = new Date(src.loggedAt + 'Z').toLocaleDateString(undefined, {
+    const when = new Date(src.loggedAt).toLocaleDateString(undefined, {
       day: 'numeric',
       month: 'short',
     });
@@ -229,12 +230,17 @@ export class Today {
     });
   }
 
+  /** Requests sent, so only the latest one's reply sets the plan: replies can
+   *  cross, and the plan for a location just left must not land under the new one. */
+  private pacingRequests = 0;
+
   /** The same reload, resolving once the new verdict is on the page. */
   reloadPacingNow(): Promise<void> {
+    const request = ++this.pacingRequests;
     return new Promise((done) => {
       this.api.pacingNow(this.selectedLocationId() ?? undefined).subscribe({
         next: (p) => {
-          this.pacing.set(p);
+          if (request === this.pacingRequests) this.pacing.set(p);
           this.loading.set(false);
           done();
         },
