@@ -243,6 +243,26 @@ export class LocationsPage {
     [...this.formEquip()].filter((s) => this.categoryOf(s) === 'band'),
   );
 
+  /** Ticked kit that carries a load but has nothing entered to load it, by name.
+   *  The coach leaves its exercises out rather than guess a weight, so the form
+   *  says so where the weights go. */
+  readonly unloadedKit = computed(() =>
+    [...new Set([...this.weightedSlugs(), ...this.bandSlugs()])]
+      .filter(
+        (s) =>
+          this.weightsOf(s).length === 0 &&
+          this.labelsOf(s).length === 0 &&
+          this.barKgOf(s) === null,
+      )
+      .map((s) => this.equipLabel(s)),
+  );
+  readonly unloadedLine = computed(() => {
+    const kit = this.unloadedKit();
+    return kit.length
+      ? `Nothing added yet for ${kit.join(', ')}, so those exercises are left out.`
+      : '';
+  });
+
   /** A stack's weights are its pin positions, and you can't own "two of" one — so
    *  the dumbbell-pair language would be nonsense on a pulley. */
   isStack(slug: string): boolean {

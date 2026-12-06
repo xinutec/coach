@@ -324,6 +324,28 @@ describe('un-selecting a piece of kit', () => {
   });
 });
 
+describe('kit with nothing to load it', () => {
+  // Ticking Dumbbell and saving drops every dumbbell exercise until weights are
+  // added. Said where the weights go, it is something to fix, not a mystery.
+  it('is named until something loads it', () => {
+    const p = editing(page());
+    expect(p.unloadedKit()).toEqual(['Dumbbell']);
+    p.addWeight('dumbbell', '10');
+    expect(p.unloadedKit()).toEqual([]);
+  });
+
+  it('counts a handle as a load', () => {
+    const p = editing(page());
+    p.setBar('dumbbell', '2');
+    expect(p.unloadedKit()).toEqual([]);
+  });
+
+  it('leaves kit that carries no weight out of it', () => {
+    const p = editing(page(), 'pull_up_bar');
+    expect(p.unloadedKit()).toEqual([]);
+  });
+});
+
 describe('which kit gets which editor', () => {
   it('offers discrete weights to anything weighted, machines included', () => {
     const p = page();

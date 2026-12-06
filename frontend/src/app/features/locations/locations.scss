@@ -202,3 +202,11 @@
   font-style: normal;
   opacity: 0.75;
 }
+
+// Kit ticked with nothing to load it: the coach drops its exercises, so say so
+// where the weights go.
+.unloaded {
+  margin: 0 0 0.75rem;
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-medium);
+}

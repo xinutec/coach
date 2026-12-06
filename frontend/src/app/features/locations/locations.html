@@ -64,6 +64,9 @@
           you can actually build. Leave one blank and it will skip that kit's exercises entirely
           rather than guess a weight at you.
         </p>
+        @if (unloadedLine(); as line) {
+          <p class="unloaded" role="status">{{ line }}</p>
+        }
         @for (slug of weightedSlugs(); track slug) {
           <div class="spec-row">
             <div class="spec-name">{{ weightsLabel(slug) }}</div>
@@ -185,7 +188,7 @@
               <span class="spec-sub-label">How many you own</span>
               <input
                 #bQ
-                class="spec-in tiny"
+                class="spec-in wide"
                 type="number"
                 inputmode="numeric"
                 min="1"
@@ -197,7 +200,7 @@
               <span class="spec-sub-label">Discs per sleeve</span>
               <input
                 #bS
-                class="spec-in tiny"
+                class="spec-in wide"
                 type="number"
                 inputmode="numeric"
                 min="1"

@@ -29,6 +29,11 @@
       <mat-icon>{{ p.nudge ? 'notifications_active' : 'self_improvement' }}</mat-icon>
       <span>{{ p.reason }}</span>
     </mat-card-content>
+    @if (needsFirstLocation()) {
+      <mat-card-actions>
+        <a mat-flat-button routerLink="/locations">Add where you train</a>
+      </mat-card-actions>
+    }
   </mat-card>
 
   @if (p.plan.length) {

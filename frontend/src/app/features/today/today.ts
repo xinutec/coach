@@ -48,6 +48,9 @@ export class Today {
   readonly pacing = signal<PacingNow | null>(null);
   readonly exercises = computed(() => this.exercisesStore.value() ?? []);
   readonly locations = computed(() => this.locationsStore.value() ?? []);
+  /** No locations at all, once they have loaded: the first visit, where the coach
+   *  asks where you train and the card should offer to answer. */
+  readonly needsFirstLocation = computed(() => this.locationsStore.value()?.length === 0);
   readonly loading = signal(true);
   private didInit = false;
 

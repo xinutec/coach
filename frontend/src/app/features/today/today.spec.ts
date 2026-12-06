@@ -1,11 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Sheets } from '@xinutec/ui-scaffold';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CoachApi } from '../../coach-api';
-import type { Ask, Exercise, Explanation, PacingNow, Resting, Suggestion } from '../../models';
+import type {
+  Ask,
+  Exercise,
+  Explanation,
+  Location,
+  PacingNow,
+  Resting,
+  Suggestion,
+} from '../../models';
 import type { LogSheetData } from '../log/log-sheet';
 import { Today } from './today';
 
@@ -563,6 +571,33 @@ describe('the reasoning toggle', () => {
     expect(t.isWhyOpen(2)).toBe(false);
     t.toggleWhy(1);
     expect(t.isWhyOpen(1)).toBe(false);
+  });
+});
+
+describe('a first visit', () => {
+  // "Tell me where you're training" needs a way to do it right there; the
+  // dropdown above it is easy to miss on a first visit.
+  it('offers to add a location when there are none', () => {
+    expect(card().needsFirstLocation()).toBe(true);
+  });
+
+  it('does not once there is one', () => {
+    const home = {
+      id: 1,
+      name: 'Home',
+      isDefault: true,
+      roomForPower: true,
+      equipment: [],
+      equipmentOptions: [],
+      plates: [],
+      healthPlaceId: null,
+    } satisfies Location;
+    expect(card([], { locations: () => of([home]) }).needsFirstLocation()).toBe(false);
+  });
+
+  // Not while still loading, or the button flashes on every visit.
+  it('does not before the locations have loaded', () => {
+    expect(card([], { locations: () => NEVER }).needsFirstLocation()).toBe(false);
   });
 });
 
