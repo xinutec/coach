@@ -32,8 +32,8 @@ use super::dose::{
 use super::residual::{self, Residual};
 use super::types::{
     Ask, Band, Blocker, DoneSet, EstimateSource, ExerciseInfo, Explanation, GroupBalance, Kit,
-    PacingInput, PacingNow, PacingState, Resting, SetRec, Substitution, Suggestion, SuggestionKind,
-    WindowState,
+    PacingInput, PacingNow, PacingState, RestReason, Resting, SetRec, Substitution, Suggestion,
+    SuggestionKind, WindowState,
 };
 
 /// Cold-start hold (seconds) when an isometric has no history yet.
@@ -62,6 +62,9 @@ const WARMUP_SETS_PER_DRILL: i32 = 3;
 const BACK_OFF_SETS: i32 = 2;
 /// Days a movement rests after the athlete says it hurt.
 pub const HURT_REST_DAYS: i64 = 14;
+/// Days a movement waits after the athlete says they can't do one yet: two weeks
+/// on the easier rung, then it is measured again.
+pub const TOO_HARD_REST_DAYS: i64 = 14;
 /// A movement done within this many days is underway, and keeps its place in the
 /// session over an untried one; the preference fades to nothing by the second.
 const FAMILIAR_DAYS: f64 = 21.0;
@@ -889,11 +892,11 @@ fn rungs<'a>(
     })
 }
 
-/// What the athlete's "this hurts" reports mean today.
+/// What the athlete's "this hurts" and "can't do one yet" reports mean today.
 #[derive(Default)]
 struct Hurts {
-    /// Not offered: the movement, its family, and the harder rungs of its ladder,
-    /// which load the same thing more.
+    /// Not offered: the movement, the harder rungs of its ladder, which load the same
+    /// thing more, and for a hurt its family.
     resting: alloc::collections::BTreeSet<ExerciseId>,
     /// The next rung down from a resting movement: the same movement, less of it, so
     /// the coach's first choice in its place.
@@ -932,6 +935,7 @@ fn hurts(input: &PacingInput, kit: &Kit, history: &[SetRec], now: NaiveDateTime)
             out.reported.push(Resting {
                 exercise_id: ex.id,
                 exercise_name: ex.name.clone(),
+                reason: RestReason::Hurts,
                 until: back.date(),
             });
         } else if !history
@@ -940,6 +944,33 @@ fn hurts(input: &PacingInput, kit: &Kit, history: &[SetRec], now: NaiveDateTime)
         {
             out.eased.insert(*id);
         }
+    }
+    // Beyond them for now: the movement and the harder rungs wait, while the easier
+    // rung builds toward it. Its family is not rested, as the easier rung is in it.
+    for (id, at) in &input.too_hard {
+        let Some(ex) = input.exercises.iter().find(|e| e.id == *id) else {
+            continue;
+        };
+        let back = *at + Duration::days(TOO_HARD_REST_DAYS);
+        if now >= back {
+            continue;
+        }
+        out.resting.insert(ex.id);
+        if let Some(d) = ex.difficulty {
+            out.resting.extend(
+                rungs(ex, input, kit)
+                    .filter(|(yd, _)| *yd >= d)
+                    .map(|(_, y)| y.id),
+            );
+            out.easier
+                .extend(easier_sibling(ex, d, input, kit).map(|e| e.id));
+        }
+        out.reported.push(Resting {
+            exercise_id: ex.id,
+            exercise_name: ex.name.clone(),
+            reason: RestReason::TooHard,
+            until: back.date(),
+        });
     }
     // A rung that hurts too is no stand-in.
     let resting = out.resting.clone();

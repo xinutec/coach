@@ -99,6 +99,10 @@ pub fn router(state: AppState) -> Router {
             "/exercises/{id}/hurts",
             post(hurts::report).delete(hurts::take_back),
         )
+        .route(
+            "/exercises/{id}/too-hard",
+            post(hurts::too_hard).delete(hurts::take_back_too_hard),
+        )
         .route("/equipment", get(equipment::list))
         .route("/muscles", get(muscles::list))
         // Training locations (equipment inventories you can be "at")

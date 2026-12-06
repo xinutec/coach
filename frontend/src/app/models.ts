@@ -34,6 +34,7 @@ export * from './generated/Plate';
 export * from './generated/Position';
 export * from './generated/Readiness';
 export * from './generated/Region';
+export * from './generated/RestReason';
 export * from './generated/Resting';
 export * from './generated/SetId';
 export * from './generated/Settings';

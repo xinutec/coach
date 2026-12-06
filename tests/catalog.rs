@@ -187,3 +187,33 @@ fn video_id(url: &str) -> Option<&str> {
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
     .then_some(id)
 }
+
+/// A beginner who can't do one push-up needs somewhere to start: the push ladder
+/// has a bodyweight rung below it, doable with no kit at all.
+#[test]
+fn the_push_up_has_an_easier_rung_needing_no_kit() {
+    let all = catalog();
+    let primary_chest = |e: &Value| {
+        e.get("muscles").and_then(Value::as_array).is_some_and(|m| {
+            m.iter().any(|m| {
+                m.get("slug").and_then(Value::as_str) == Some("pectoralis_major")
+                    && m.get("role").and_then(Value::as_str) == Some("primary")
+            })
+        })
+    };
+    let difficulty = |e: &Value| e.get("difficulty").and_then(Value::as_i64);
+    let push_up = all
+        .iter()
+        .find(|e| e.get("slug").and_then(Value::as_str) == Some("push_up"))
+        .expect("push_up is in the catalog");
+    let easier = all.iter().find(|e| {
+        e.get("pattern") == push_up.get("pattern")
+            && primary_chest(e)
+            && difficulty(e) < difficulty(push_up)
+            && e.get("equipment")
+                .and_then(Value::as_array)
+                .is_some_and(Vec::is_empty)
+            && e.get("warmup").and_then(Value::as_bool) != Some(true)
+    });
+    assert!(easier.is_some(), "nothing below the push-up for a beginner");
+}

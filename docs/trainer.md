@@ -59,6 +59,15 @@ the rest early. The first session back is eased, as on a low-readiness day. It i
 fact about a movement, not an effort rating, so nothing here asks how hard anything
 felt.
 
+**"Can't do one yet" is an observation too.** A calibration asks for as many clean
+reps as you can, and a beginner may not manage one, which no set can record. One tap
+on a calibration card says so: the movement and the harder rungs of its ladder wait
+two weeks (`TOO_HARD_REST_DAYS`), and the next rung down takes the slot. Unlike a
+hurt, its family is not rested, since the easier rung is in it, and nothing is eased
+when it returns: it is simply measured again. The notice reads "Building up to
+Push-up: trying it again on …", with "Try it now" to end the wait early. The push
+ladder starts at an incline push-up for this reason: a bottom rung anyone can do.
+
 **It says when you've made progress.** A set that beats every earlier one of the
 movement (by the Epley estimate for loaded reps, reps for bodyweight, seconds for a
 hold) is named on its card: "New best: 9 reps". "Earlier" is the whole log, not the

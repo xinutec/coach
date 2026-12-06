@@ -743,6 +743,44 @@
     }
   },
   {
+    "slug": "push_up_incline",
+    "name": "Push-up",
+    "variation": "incline",
+    "pattern": "push",
+    "metric": "reps",
+    "skill": false,
+    "warmup": false,
+    "difficulty": 1,
+    "position": null,
+    "unilateral": false,
+    "cue": "Hands on a bench, table or wall, body in one line. The higher the hands, the easier.",
+    "demoUrl": null,
+    "summary": "hands raised",
+    "muscles": [
+      {
+        "slug": "pectoralis_major",
+        "role": "primary"
+      },
+      {
+        "slug": "triceps_brachii",
+        "role": "secondary"
+      },
+      {
+        "slug": "deltoid_anterior",
+        "role": "secondary"
+      },
+      {
+        "slug": "serratus_anterior",
+        "role": "stabilizer"
+      },
+      {
+        "slug": "rectus_abdominis",
+        "role": "stabilizer"
+      }
+    ],
+    "equipment": []
+  },
+  {
     "slug": "pull_up_bar",
     "name": "Pull-up",
     "variation": "bar",

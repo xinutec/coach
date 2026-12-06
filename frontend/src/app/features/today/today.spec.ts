@@ -5,7 +5,7 @@ import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CoachApi } from '../../coach-api';
-import type { Ask, Exercise, Explanation, PacingNow, Suggestion } from '../../models';
+import type { Ask, Exercise, Explanation, PacingNow, Resting, Suggestion } from '../../models';
 import type { LogSheetData } from '../log/log-sheet';
 import { Today } from './today';
 
@@ -639,6 +639,30 @@ describe('this hurts', () => {
   });
 });
 
+describe("can't do one yet", () => {
+  // A beginner's honest answer to a calibration they can't start: the coach steps
+  // down a rung, and a mis-tap is one tap to undo.
+  it('steps the movement aside, re-plans, and takes it back on undo', () => {
+    const reportTooHard = vi.fn(() => of(undefined));
+    const takeBackTooHard = vi.fn(() => of(undefined));
+    const pacingNow = vi.fn(() => of(pacing()));
+    const open = vi.fn(() => ({ onAction: () => of(undefined) }));
+    const t = card([], { reportTooHard, takeBackTooHard, pacingNow }, { open });
+    pacingNow.mockClear();
+
+    t.reportTooHard(suggestion({ exerciseId: 7, exerciseName: 'Push-up' }));
+
+    expect(reportTooHard).toHaveBeenCalledWith(7);
+    expect(open).toHaveBeenCalledWith(
+      'Trying Push-up again in two weeks',
+      'Undo',
+      expect.anything(),
+    );
+    expect(takeBackTooHard).toHaveBeenCalledWith(7);
+    expect(pacingNow).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('a new best', () => {
   // The pill names the set, which need not be the one on the row's receipt: an
   // extra set past the card's count can be the best of the day.
@@ -694,7 +718,29 @@ describe('the rep range on a card', () => {
 });
 
 describe('a rest the athlete asked for', () => {
-  const resting = { exerciseId: 7, exerciseName: 'Push-up', until: '2026-10-15' };
+  const resting = {
+    exerciseId: 7,
+    exerciseName: 'Push-up',
+    reason: 'hurts',
+    until: '2026-10-15',
+  } satisfies Resting;
+  const waiting = { ...resting, reason: 'tooHard' } satisfies Resting;
+
+  it('says a movement beyond them is being built toward, not rested', () => {
+    const t = card();
+    expect(t.restingLine(waiting)).toMatch(/^Building up to Push-up: trying it again on .*15.*\.$/);
+    expect(t.endRestLabel(waiting)).toBe('Try it now');
+    expect(t.endRestLabel(resting)).toBe("It's fine now");
+  });
+
+  it('takes back the report it is showing', () => {
+    const takeBackHurt = vi.fn(() => of(undefined));
+    const takeBackTooHard = vi.fn(() => of(undefined));
+    const t = card([], { takeBackHurt, takeBackTooHard, pacingNow: () => of(pacing()) });
+    t.endRest(waiting);
+    expect(takeBackTooHard).toHaveBeenCalledWith(7);
+    expect(takeBackHurt).not.toHaveBeenCalled();
+  });
 
   it('says what is resting and until when', () => {
     expect(card().restingLine(resting)).toMatch(/^Resting Push-up until .*15.*, since it hurt\.$/);

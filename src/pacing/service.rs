@@ -20,7 +20,7 @@ use crate::settings::types::Mode;
 use crate::workout::repo as workout_repo;
 
 use super::engine;
-use super::hurts;
+use super::hurts::{self, Report};
 use super::offers;
 use super::types::{
     Best, ExerciseInfo, GroupMeta, Kit, PacingInput, PacingNow, PacingSettings, Readiness, SetRec,
@@ -288,6 +288,7 @@ fn kit_notices(
 pub struct Record {
     pub offers: BTreeMap<ExerciseId, Vec<NaiveDate>>,
     pub hurts: BTreeMap<ExerciseId, NaiveDateTime>,
+    pub too_hard: BTreeMap<ExerciseId, NaiveDateTime>,
     pub bests: BTreeMap<ExerciseId, Best>,
 }
 
@@ -319,6 +320,7 @@ pub fn input_from(
         readiness_history,
         offers: record.offers,
         hurts: record.hurts,
+        too_hard: record.too_hard,
         bests: record.bests,
         room_for_power: ctx.room_for_power,
     }
@@ -369,15 +371,18 @@ pub async fn now(
     )
     .await?;
 
-    let hurts = hurts::since(
-        pool,
-        user_id,
-        Utc::now().naive_utc() - Duration::weeks(hurts::HURT_WEEKS),
-    )
-    .await?
-    .into_iter()
-    .map(|(ex, at)| (ex, to_local(at)))
-    .collect();
+    let reported = |report| async move {
+        let since = Utc::now().naive_utc() - Duration::weeks(hurts::HURT_WEEKS);
+        anyhow::Ok(
+            hurts::since(pool, user_id, report, since)
+                .await?
+                .into_iter()
+                .map(|(ex, at)| (ex, to_local(at)))
+                .collect::<BTreeMap<_, _>>(),
+        )
+    };
+    let hurts = reported(Report::Hurts).await?;
+    let too_hard = reported(Report::TooHard).await?;
 
     // Bests from before today, over the whole log: the day starts at local midnight.
     let day_start_utc = ctx
@@ -396,6 +401,7 @@ pub async fn now(
         Record {
             offers,
             hurts,
+            too_hard,
             bests,
         },
     );

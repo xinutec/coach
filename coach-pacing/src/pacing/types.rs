@@ -141,6 +141,9 @@ pub struct PacingInput {
     /// When the athlete last said each movement hurt (local time). A fact, not an
     /// effort rating: the movement rests, and comes back eased.
     pub hurts: BTreeMap<ExerciseId, NaiveDateTime>,
+    /// When the athlete last said each movement was beyond them for now (local
+    /// time): it waits while the easier rung builds toward it.
+    pub too_hard: BTreeMap<ExerciseId, NaiveDateTime>,
     /// Each movement's best set before today, from the whole log rather than the
     /// loaded window, so a return cannot claim a best it has only forgotten.
     pub bests: BTreeMap<ExerciseId, Best>,
@@ -640,7 +643,7 @@ pub struct PacingNow {
     pub resting: Vec<Resting>,
 }
 
-/// A movement resting because the athlete said it hurt, and the day it comes back.
+/// A movement set aside on the athlete's word, why, and the day it comes back.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -648,5 +651,18 @@ pub struct PacingNow {
 pub struct Resting {
     pub exercise_id: ExerciseId,
     pub exercise_name: String,
+    pub reason: RestReason,
     pub until: NaiveDate,
+}
+
+/// What the athlete said about a movement that is set aside.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", ts(export))]
+pub enum RestReason {
+    /// "This hurts": it rests, and comes back eased.
+    Hurts,
+    /// "Can't do one yet": the easier rung builds toward it.
+    TooHard,
 }

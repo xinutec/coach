@@ -8,10 +8,10 @@ use std::collections::BTreeMap;
 use coach::exercise::types::{Metric, Pattern};
 use coach::muscle::types::{MuscleRole, Region};
 use coach::pacing::ability::Confidence;
-use coach::pacing::engine::evaluate;
+use coach::pacing::engine::{TOO_HARD_REST_DAYS, evaluate};
 use coach::pacing::types::{
     Band, Best, Blocker, ExerciseInfo, GroupMeta, Kit, PacingInput, PacingNow, PacingSettings,
-    PacingState, Readiness, SetRec, Suggestion, SuggestionKind, WindowState,
+    PacingState, Readiness, RestReason, SetRec, Suggestion, SuggestionKind, WindowState,
 };
 use coach::settings::types::Mode;
 use coach_pacing::domain::{EquipmentId, ExerciseId, GroupId, SetId};
@@ -178,6 +178,7 @@ fn input(
         readiness_history: Default::default(),
         offers: Default::default(),
         hurts: Default::default(),
+        too_hard: Default::default(),
         bests: Default::default(),
         room_for_power: true,
     }
@@ -4039,6 +4040,100 @@ fn after_the_rest_the_movement_returns_eased() {
         ask(&back),
         ask(&plain)
     );
+}
+
+// ---- "can't do one yet" ----
+
+/// The real catalog's shape: every push-up rung is one family, "Push-up".
+fn push_up_family() -> Vec<ExerciseInfo> {
+    chest_ladder()
+        .into_iter()
+        .map(|e| {
+            if e.difficulty.is_some() {
+                ExerciseInfo {
+                    family: "Push-up".into(),
+                    ..e
+                }
+            } else {
+                e
+            }
+        })
+        .collect()
+}
+
+// A beginner who can't do one says so, and the coach steps down a rung: that
+// movement and the harder ones wait, while the easier rung of the same family
+// takes the slot. Unlike a hurt, the family is not rested, or the easier rung
+// would rest with it.
+#[test]
+fn a_movement_too_hard_for_now_hands_its_slot_to_the_easier_rung() {
+    let out = evaluate(
+        &PacingInput {
+            too_hard: BTreeMap::from([(ExerciseId(2), days_ago(1))]),
+            ..input(
+                Mode::Balanced,
+                push_up_family(),
+                push_up_weeks(),
+                None,
+                None,
+            )
+        },
+        now(),
+    );
+    let ids = plan_ids(&out);
+    assert!(!ids.contains(&ExerciseId(2)), "the push-up waits: {ids:?}");
+    assert!(
+        !ids.contains(&ExerciseId(3)),
+        "and its harder rung: {ids:?}"
+    );
+    assert!(
+        ids.contains(&ExerciseId(4)),
+        "the easier rung trains it: {ids:?}"
+    );
+    let resting: Vec<_> = out
+        .resting
+        .iter()
+        .map(|r| (r.exercise_id, r.reason, r.until))
+        .collect();
+    assert_eq!(
+        resting,
+        [(
+            ExerciseId(2),
+            RestReason::TooHard,
+            (days_ago(1) + Duration::days(TOO_HARD_REST_DAYS)).date()
+        )]
+    );
+}
+
+// After the wait the movement is asked again as it stands: nothing hurt, so
+// there is nothing to ease.
+#[test]
+fn after_the_wait_the_movement_is_asked_plainly() {
+    let row = |too_hard| PacingInput {
+        groups: back_only(),
+        exercise_loads: owned(),
+        too_hard,
+        ..input(
+            Mode::Balanced,
+            vec![barbell_row()],
+            vec![
+                wset(5, days_ago(40), 40.0, 6),
+                wset(5, days_ago(38), 40.0, 6),
+                wset(5, days_ago(36), 40.0, 6),
+            ],
+            None,
+            None,
+        )
+    };
+    let plain = evaluate(&row(BTreeMap::new()), now());
+    let back = evaluate(
+        &row(BTreeMap::from([(
+            ExerciseId(5),
+            days_ago(TOO_HARD_REST_DAYS + 1),
+        )])),
+        now(),
+    );
+    assert_eq!(work_for(&back, 5).ask, work_for(&plain, 5).ask);
 }
 
 // ---- progress talk ----

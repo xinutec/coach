@@ -179,18 +179,48 @@ export class Today {
     });
   }
 
-  /** "Resting Push-up until 15 Oct, since it hurt." */
+  /** "Can't do one yet": step down a rung and re-plan, with one tap to take it back. */
+  reportTooHard(s: Suggestion): void {
+    const reload = { next: () => this.reloadPacing(), error: () => this.reloadPacing() };
+    this.api.reportTooHard(s.exerciseId).subscribe({
+      next: () => {
+        this.reloadPacing();
+        this.snack
+          .open(`Trying ${s.exerciseName} again in two weeks`, 'Undo', {
+            duration: 8000,
+            panelClass: 'above-nav',
+          })
+          .onAction()
+          .subscribe(() => this.api.takeBackTooHard(s.exerciseId).subscribe(reload));
+      },
+      error: () => this.reloadPacing(),
+    });
+  }
+
+  /** "Resting Push-up until 15 Oct, since it hurt.", or for a movement beyond the
+   *  athlete for now, "Building up to Push-up: trying it again on 15 Oct." */
   restingLine(r: Resting): string {
     const until = new Date(`${r.until}T00:00:00`).toLocaleDateString(undefined, {
       day: 'numeric',
       month: 'short',
     });
-    return `Resting ${r.exerciseName} until ${until}, since it hurt.`;
+    return r.reason === 'tooHard'
+      ? `Building up to ${r.exerciseName}: trying it again on ${until}.`
+      : `Resting ${r.exerciseName} until ${until}, since it hurt.`;
+  }
+
+  /** The way out of a rest, said as the athlete would. */
+  endRestLabel(r: Resting): string {
+    return r.reason === 'tooHard' ? 'Try it now' : "It's fine now";
   }
 
   /** End a rest early: the movement is back on the next verdict. */
   endRest(r: Resting): void {
-    this.api.takeBackHurt(r.exerciseId).subscribe({
+    const takeBack =
+      r.reason === 'tooHard'
+        ? this.api.takeBackTooHard(r.exerciseId)
+        : this.api.takeBackHurt(r.exerciseId);
+    takeBack.subscribe({
       next: () => this.reloadPacing(),
       error: () => this.reloadPacing(),
     });

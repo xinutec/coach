@@ -223,6 +223,13 @@
               <!-- A fact, not a rating: the movement rests and something easier takes
                    its place. Quiet, like the reasoning toggle. -->
               <button type="button" class="why-toggle" (click)="reportHurt(s)">This hurts</button>
+              <!-- A calibration a beginner can't start has no honest number to log:
+                   this says so, and the coach steps down a rung. -->
+              @if (s.kind === 'assess') {
+                <button type="button" class="why-toggle" (click)="reportTooHard(s)">
+                  Can't do one yet
+                </button>
+              }
             </div>
             @if (s.explanation; as e) {
               @if (isWhyOpen(s.exerciseId)) {
@@ -285,7 +292,9 @@
       <mat-icon>info</mat-icon>
       <span>
         {{ restingLine(r) }}
-        <button type="button" class="why-toggle" (click)="endRest(r)">It's fine now</button>
+        <button type="button" class="why-toggle" (click)="endRest(r)">
+          {{ endRestLabel(r) }}
+        </button>
       </span>
     </p>
   }

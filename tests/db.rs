@@ -14,8 +14,9 @@ use sqlx::{AssertSqlSafe, MySqlPool};
 use coach::exercise::repo as ex_repo;
 use coach::exercise::types::Metric;
 use coach::location::types::{EquipmentOption, NewLocation};
+use coach::pacing::hurts::{self, Report};
+use coach::pacing::service;
 use coach::pacing::types::SuggestionKind;
-use coach::pacing::{hurts, service};
 use coach::settings::types::SettingsPatch;
 use coach::workout::repo as workout_repo;
 use coach::workout::types::NewSet;
@@ -373,7 +374,7 @@ async fn a_movement_that_hurts_leaves_the_card_until_taken_back() {
         .expect("a plan")
         .exercise_id;
 
-    hurts::record(pool, u, ex, Utc::now().naive_utc())
+    hurts::record(pool, u, ex, Report::Hurts, Utc::now().naive_utc())
         .await
         .unwrap();
     let resting = verdict().await.unwrap();
@@ -387,12 +388,79 @@ async fn a_movement_that_hurts_leaves_the_card_until_taken_back() {
         [ex]
     );
 
-    hurts::take_back(pool, u, ex, Utc::now().naive_utc() - Duration::days(14))
-        .await
-        .unwrap();
+    hurts::take_back(
+        pool,
+        u,
+        ex,
+        Report::Hurts,
+        Utc::now().naive_utc() - Duration::days(14),
+    )
+    .await
+    .unwrap();
     let back = verdict().await.unwrap();
     assert!(on_card(&back, ex), "not back after taking it back");
     assert!(back.resting.is_empty(), "{:?}", back.resting);
+}
+
+/// "Can't do one yet" through the same table: said with its own reason, and taken
+/// back on its own, so a mis-tap on one answer never clears the other.
+#[tokio::test]
+async fn a_movement_too_hard_for_now_waits_until_taken_back() {
+    use coach::pacing::types::RestReason;
+    let pool = &fresh("too_hard").await;
+    let u = "test-too-hard";
+    let loc = location::repo::create(
+        pool,
+        u,
+        &NewLocation {
+            name: "Home".into(),
+            is_default: true,
+            room_for_power: true,
+            equipment: vec!["pull_up_bar".into()],
+            equipment_options: vec![],
+            plates: vec![],
+            health_place_id: None,
+        },
+    )
+    .await
+    .unwrap();
+    let verdict = || service::now(pool, u, Some(loc.id), None, Default::default());
+    let ex = verdict()
+        .await
+        .unwrap()
+        .plan
+        .iter()
+        .find(|s| s.kind != SuggestionKind::Warmup)
+        .expect("a plan")
+        .exercise_id;
+    let now = Utc::now().naive_utc();
+
+    hurts::record(pool, u, ex, Report::TooHard, now)
+        .await
+        .unwrap();
+    let waiting = verdict().await.unwrap();
+    assert_eq!(
+        waiting
+            .resting
+            .iter()
+            .map(|r| (r.exercise_id, r.reason))
+            .collect::<Vec<_>>(),
+        [(ex, RestReason::TooHard)]
+    );
+
+    let a_fortnight = now - Duration::days(14);
+    hurts::take_back(pool, u, ex, Report::Hurts, a_fortnight)
+        .await
+        .unwrap();
+    assert_eq!(
+        verdict().await.unwrap().resting.len(),
+        1,
+        "the wrong kind was taken back"
+    );
+    hurts::take_back(pool, u, ex, Report::TooHard, a_fortnight)
+        .await
+        .unwrap();
+    assert!(verdict().await.unwrap().resting.is_empty());
 }
 
 /// Each movement's best before today, decoded from real rows: the aggregates are

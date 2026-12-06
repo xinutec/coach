@@ -96,6 +96,14 @@ export class CoachApi {
   takeBackHurt(exerciseId: number): Observable<void> {
     return this.http.delete<void>(`/api/exercises/${exerciseId}/hurts`);
   }
+  /** "Can't do one yet": the easier rung builds toward it, and the next verdict
+   *  says until when. */
+  reportTooHard(exerciseId: number): Observable<void> {
+    return this.http.post<void>(`/api/exercises/${exerciseId}/too-hard`, {});
+  }
+  takeBackTooHard(exerciseId: number): Observable<void> {
+    return this.http.delete<void>(`/api/exercises/${exerciseId}/too-hard`);
+  }
 
   settings(): Observable<Settings> {
     return this.http.get<Settings>('/api/settings');
