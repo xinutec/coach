@@ -149,6 +149,14 @@ describe('searching', () => {
     expect(names(page)).toEqual(['Pull-up (L-sit)']);
   });
 
+  /** People type the words they think of in their own order: "incline push"
+   *  for "Push-up (incline)". Every word has to appear; the order doesn't. */
+  it('matches the words in any order', () => {
+    const { page } = library();
+    page.search.set('l-sit pull');
+    expect(names(page)).toEqual(['Pull-up (L-sit)']);
+  });
+
   it('matches a partial bracketed name, which is what typing looks like', () => {
     const { page } = library();
     page.search.set('pull-up (l');

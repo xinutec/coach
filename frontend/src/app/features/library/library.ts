@@ -38,17 +38,18 @@ export class LibraryPage {
   );
 
   readonly filtered = computed(() => {
-    const q = this.search().trim().toLowerCase();
+    // Every typed word must appear, in any order: "incline push" finds
+    // "Push-up (incline)".
+    const words = this.search().toLowerCase().split(/\s+/).filter(Boolean);
     const pat = this.pattern();
     return this.exercises().filter((e) => {
       if (pat && e.pattern !== pat) return false;
-      if (!q) return true;
       // Both spellings of the same movement: the one on the card ("Pull-up
       // (L-sit)") so a name read off the screen finds itself, and the unbracketed
       // one so typing straight through — "pull-up l-sit" — works too.
       const shown = displayName(e).toLowerCase();
       const plain = (e.variation ? `${e.name} ${e.variation}` : e.name).toLowerCase();
-      return shown.includes(q) || plain.includes(q);
+      return words.every((w) => shown.includes(w) || plain.includes(w));
     });
   });
 
