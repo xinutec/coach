@@ -21,30 +21,15 @@ pub async fn get(pool: &MySqlPool, user_id: &str) -> Result<Settings> {
     }
 }
 
-/// Apply a patch over the current (or default) settings and upsert the row.
+/// Apply a patch over the current (or default) settings and store the result.
+/// Whether the result is valid is the caller's question ([`Settings::problem`]).
 pub async fn upsert(pool: &MySqlPool, user_id: &str, p: &SettingsPatch) -> Result<Settings> {
-    let mut s = get(pool, user_id).await?;
-    if let Some(v) = &p.timezone {
-        s.timezone = v.clone();
-    }
-    if let Some(v) = p.window_start_hour {
-        s.window_start_hour = v;
-    }
-    if let Some(v) = p.window_end_hour {
-        s.window_end_hour = v;
-    }
-    if let Some(v) = p.min_rest_min {
-        s.min_rest_min = v;
-    }
-    if let Some(v) = p.mode {
-        s.mode = v;
-    }
-    if let Some(v) = p.days_per_week {
-        s.days_per_week = v;
-    }
-    if let Some(v) = p.emphasis {
-        s.emphasis = v; // double-option: present → set (a region or null)
-    }
+    let s = get(pool, user_id).await?.apply(p);
+    put(pool, user_id, s).await
+}
+
+/// Store these settings as the user's.
+pub async fn put(pool: &MySqlPool, user_id: &str, mut s: Settings) -> Result<Settings> {
     sqlx::query(
         "INSERT INTO settings \
            (user_id, timezone, window_start_hour, window_end_hour, \
@@ -70,5 +55,6 @@ pub async fn upsert(pool: &MySqlPool, user_id: &str, p: &SettingsPatch) -> Resul
     .bind(s.emphasis.map(|r| r.as_db()))
     .execute(pool)
     .await?;
+    s.saved = true;
     Ok(s)
 }

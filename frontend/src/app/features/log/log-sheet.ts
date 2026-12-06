@@ -8,6 +8,7 @@ import { MatSelectModule } from '@angular/material/select';
 
 import { CoachApi } from '../../coach-api';
 import { Exercise, displayName } from '../../models';
+import { serverMessage } from '../../shared/narrow';
 
 export interface LogPrefill {
   exerciseId: number;
@@ -34,16 +35,6 @@ export interface LogSheetData {
    *  back-off work derived from the set just logged, so they exist only after the
    *  page behind has reloaded. */
   prefillFor?: (exerciseId: number) => LogPrefill | undefined;
-}
-
-/** The server's `{"error": "..."}` message, read rather than asserted: the ingress
- *  or the network can answer with HTML, other JSON, or nothing. */
-function serverMessage(err: unknown): string | null {
-  if (typeof err !== 'object' || err === null) return null;
-  const body: unknown = (err as { error?: unknown }).error;
-  if (typeof body !== 'object' || body === null) return null;
-  const msg: unknown = (body as { error?: unknown }).error;
-  return typeof msg === 'string' && msg !== '' ? msg : null;
 }
 
 /** Likewise the HTTP status: read it, don't assert it. */

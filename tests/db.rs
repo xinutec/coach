@@ -1248,3 +1248,29 @@ mod per_user {
         assert_eq!(asks(&foreign), asks(&nowhere));
     }
 }
+
+/// Settings read before any save are the defaults, and say so; a save is what
+/// makes them the user's.
+#[tokio::test]
+async fn settings_say_whether_they_were_ever_saved() {
+    let pool = &fresh("settings_saved").await;
+    assert!(!settings::repo::get(pool, "new").await.unwrap().saved);
+    settings::repo::upsert(
+        pool,
+        "new",
+        &SettingsPatch {
+            timezone: Some("America/New_York".into()),
+            window_start_hour: None,
+            window_end_hour: None,
+            min_rest_min: None,
+            mode: None,
+            days_per_week: None,
+            emphasis: None,
+        },
+    )
+    .await
+    .unwrap();
+    let s = settings::repo::get(pool, "new").await.unwrap();
+    assert!(s.saved);
+    assert_eq!(s.timezone, "America/New_York");
+}

@@ -12,7 +12,7 @@ import { scaffoldTitle } from '@xinutec/ui-scaffold';
 import { BUILD_INFO } from '../../build-info';
 import { CoachApi } from '../../coach-api';
 import type { Settings } from '../../models';
-import { isRecord } from '../../shared/narrow';
+import { isRecord, serverMessage } from '../../shared/narrow';
 import { SwUpdates } from '../../sw-updates';
 
 /** The native bridge the Android wrapper injects as `window.CoachAndroid`. Its
@@ -88,7 +88,16 @@ export class SettingsPage {
   readonly form = signal<Settings | null>(null);
   readonly saving = signal(false);
   readonly saved = signal(false);
+  /** Why the last save was refused, in the server's words. */
+  readonly saveError = signal<string | null>(null);
   readonly updateMsg = signal('');
+
+  /** Every zone this phone knows, plus the one already set if it isn't among them. */
+  readonly timezones = computed(() => {
+    const known = Intl.supportedValuesOf('timeZone');
+    const current = this.form()?.timezone;
+    return current && !known.includes(current) ? [current, ...known] : known;
+  });
 
   // Home-reminders state, only meaningful inside the Android app.
   readonly isAndroid = signal(false);
@@ -146,11 +155,15 @@ export class SettingsPage {
     this.api.patchSettings({ ...f }).subscribe({
       next: (s) => {
         this.form.set(s);
+        this.saveError.set(null);
         this.saving.set(false);
         this.saved.set(true);
         setTimeout(() => this.saved.set(false), 2000);
       },
-      error: () => this.saving.set(false),
+      error: (err: unknown) => {
+        this.saving.set(false);
+        this.saveError.set(serverMessage(err) ?? "That didn't save. Try again.");
+      },
     });
   }
 

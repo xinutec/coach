@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { type Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +17,7 @@ const settings: Settings = {
   windowStartHour: 7,
   windowEndHour: 21,
   minRestMin: 45,
+  saved: true,
 };
 
 /** The message-port bridge the current APK injects. */
@@ -244,11 +246,60 @@ describe('saving', () => {
     expect(page.saved()).toBe(false);
   });
 
+  // The server refuses a timezone it can't read rather than storing it and
+  // planning in London; the page has to say why, or the save just looks ignored.
+  it('says why a save was refused', () => {
+    const { page } = settingsPage({
+      patch: () =>
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: { error: 'Days per week is between 1 and 7.' },
+            }),
+        ),
+    });
+    page.save();
+    expect(page.saveError()).toBe('Days per week is between 1 and 7.');
+  });
+
+  it('forgets a refusal once a save goes through', () => {
+    let refuse = true;
+    const { page } = settingsPage({
+      patch: () =>
+        refuse
+          ? throwError(() => new HttpErrorResponse({ status: 400, error: { error: 'No.' } }))
+          : of(settings),
+    });
+    page.save();
+    refuse = false;
+    page.save();
+    expect(page.saveError()).toBeNull();
+  });
+
   it('sends nothing before the form has loaded', () => {
     const { page, patched } = settingsPage();
     page.form.set(null);
     page.save();
     expect(patched).toEqual([]);
+  });
+});
+
+// --- the timezone -------------------------------------------------------------
+
+describe('the timezone', () => {
+  // Free text let "Amsterdam" through; a list of real zones can't hold a typo.
+  it('is picked from the zones this phone knows', () => {
+    const { page } = settingsPage();
+    expect(page.timezones()).toContain('America/New_York');
+    expect(page.timezones()).toContain('Europe/Amsterdam');
+  });
+
+  // A zone stored before the list existed must still show as what it is.
+  it('keeps the zone already set even if the list lacks it', () => {
+    const { page } = settingsPage();
+    page.form.set({ ...settings, timezone: 'Etc/Unlisted' });
+    expect(page.timezones()).toContain('Etc/Unlisted');
   });
 });
 

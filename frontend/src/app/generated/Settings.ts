@@ -19,4 +19,9 @@ daysPerWeek: number,
 /**
  * Optional region to bias volume toward; `null` = no emphasis.
  */
-emphasis: Region | null, };
+emphasis: Region | null, 
+/**
+ * Whether these were ever saved. `false` is the defaults, so the client can
+ * set the phone's own timezone on first use.
+ */
+saved: boolean, };

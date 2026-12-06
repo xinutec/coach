@@ -28,6 +28,61 @@ pub struct Settings {
     pub days_per_week: i32,
     /// Optional region to bias volume toward; `null` = no emphasis.
     pub emphasis: Option<Region>,
+    /// Whether these were ever saved. `false` is the defaults, so the client can
+    /// set the phone's own timezone on first use.
+    pub saved: bool,
+}
+
+impl Settings {
+    /// These settings with a patch applied: present fields replace, absent ones stay.
+    pub fn apply(mut self, p: &SettingsPatch) -> Self {
+        if let Some(v) = &p.timezone {
+            self.timezone.clone_from(v);
+        }
+        if let Some(v) = p.window_start_hour {
+            self.window_start_hour = v;
+        }
+        if let Some(v) = p.window_end_hour {
+            self.window_end_hour = v;
+        }
+        if let Some(v) = p.min_rest_min {
+            self.min_rest_min = v;
+        }
+        if let Some(v) = p.mode {
+            self.mode = v;
+        }
+        if let Some(v) = p.days_per_week {
+            self.days_per_week = v;
+        }
+        if let Some(v) = p.emphasis {
+            self.emphasis = v; // double-option: present → set (a region or null)
+        }
+        self
+    }
+
+    /// What makes these unsavable, said to the athlete, or `None`. An unknown
+    /// timezone would otherwise be read as London without a word.
+    pub fn problem(&self) -> Option<String> {
+        if self.timezone.parse::<chrono_tz::Tz>().is_err() {
+            return Some(format!(
+                "\"{}\" isn't a timezone I know. Pick one from the list.",
+                self.timezone
+            ));
+        }
+        if !(0..=23).contains(&self.window_start_hour)
+            || !(1..=24).contains(&self.window_end_hour)
+            || self.window_start_hour >= self.window_end_hour
+        {
+            return Some("The window has to start before it ends, between 0 and 24.".into());
+        }
+        if !(1..=7).contains(&self.days_per_week) {
+            return Some("Days per week is between 1 and 7.".into());
+        }
+        if self.min_rest_min < 0 {
+            return Some("The rest between nudges can't be negative.".into());
+        }
+        None
+    }
 }
 
 impl Default for Settings {
@@ -40,6 +95,7 @@ impl Default for Settings {
             mode: Mode::default(),
             days_per_week: 4,
             emphasis: None,
+            saved: false,
         }
     }
 }
@@ -71,6 +127,7 @@ impl TryFrom<SettingsRow> for Settings {
                 .as_deref()
                 .map(|e| Region::from_db(e).ok_or_else(|| anyhow!("unknown emphasis {e:?}")))
                 .transpose()?,
+            saved: true,
         })
     }
 }

@@ -7,6 +7,13 @@
   font: var(--mat-sys-body-medium);
 }
 
+// A refused save, said where the Save button is, or it reads as ignored.
+.error {
+  margin: 0 0 0.4rem;
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-medium);
+}
+
 .actions .saved {
   display: inline-flex;
   align-items: center;

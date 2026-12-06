@@ -8,6 +8,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Scaffold } from '@xinutec/ui-scaffold';
 
 import { CoachApi } from './coach-api';
+import { adoptPhoneTimezone } from './first-run';
 import { Me } from './models';
 import { SwUpdates } from './sw-updates';
 import { Telemetry } from './telemetry';
@@ -60,6 +61,7 @@ export class App {
       next: (m) => {
         this.me.set(m);
         this.loading.set(false);
+        adoptPhoneTimezone(this.api);
       },
       error: () => {
         this.me.set(null);

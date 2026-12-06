@@ -68,6 +68,7 @@ const SETTINGS = {
   mode: 'balanced',
   daysPerWeek: 4,
   emphasis: null,
+  saved: true,
 } satisfies Settings;
 
 const EXERCISES = [

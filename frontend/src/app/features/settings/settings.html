@@ -44,7 +44,11 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Timezone</mat-label>
-      <input matInput [(ngModel)]="f.timezone" />
+      <mat-select [(ngModel)]="f.timezone">
+        @for (z of timezones(); track z) {
+          <mat-option [value]="z">{{ z }}</mat-option>
+        }
+      </mat-select>
     </mat-form-field>
 
     <div class="pair">
@@ -63,6 +67,9 @@
       <input matInput type="number" min="0" [(ngModel)]="f.minRestMin" />
     </mat-form-field>
 
+    @if (saveError(); as e) {
+      <p class="error" role="alert">{{ e }}</p>
+    }
     <div class="actions">
       @if (saved()) {
         <span class="saved"><mat-icon>check</mat-icon> Saved</span>

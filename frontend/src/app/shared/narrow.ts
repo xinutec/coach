@@ -25,3 +25,11 @@ export function numberField(v: unknown, key: string): number | null {
   const value = v[key];
   return typeof value === 'number' ? value : null;
 }
+
+/** The server's `{"error": "..."}` message from a failed request, read rather than
+ *  asserted: the ingress or the network can answer with HTML, other JSON, or
+ *  nothing. */
+export function serverMessage(err: unknown): string | null {
+  const msg = stringField(isRecord(err) ? err['error'] : null, 'error');
+  return msg === '' ? null : msg;
+}

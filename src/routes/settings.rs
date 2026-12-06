@@ -17,11 +17,16 @@ pub async fn get(
     Ok(Json(repo::get(&app.pool, &user.user_id).await?))
 }
 
-/// PATCH /api/settings → update any subset of the settings.
+/// PATCH /api/settings → update any subset of the settings. A result that
+/// isn't valid is refused whole, with the reason.
 pub async fn patch(
     State(app): State<AppState>,
     AuthUser(user): AuthUser,
     Json(body): Json<SettingsPatch>,
 ) -> Result<Json<Settings>, AppError> {
-    Ok(Json(repo::upsert(&app.pool, &user.user_id, &body).await?))
+    let next = repo::get(&app.pool, &user.user_id).await?.apply(&body);
+    if let Some(problem) = next.problem() {
+        return Err(AppError::BadRequest(problem));
+    }
+    Ok(Json(repo::put(&app.pool, &user.user_id, next).await?))
 }
