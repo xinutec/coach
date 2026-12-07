@@ -37,13 +37,11 @@ pub struct Config {
     /// in a deployed environment.
     pub dev_login_user: Option<String>,
 
-    /// health-sync integration (optional): the in-cluster base URL of health's
-    /// internal API (e.g. `http://health-auth.health.svc.cluster.local:3000`)
-    /// and the shared `X-Service-Token`. Both must be set for location
-    /// auto-detection and biometric readiness; absent → both are off (manual
-    /// location selection, volume-based deload).
-    pub health_internal_url: Option<String>,
-    pub health_service_token: Option<String>,
+    /// health-sync integration (optional): health's `/internal/v1`, the token
+    /// that names coach to it, and the one user whose data that token reads.
+    /// All three set, location auto-detection and biometric readiness are on
+    /// for that user; otherwise off (manual location, volume-based deload).
+    pub health: Option<HealthLink>,
     /// The commit this image was built from (CI passes it to the Dockerfile, which
     /// puts it in the environment). Served at `/version` so a deploy can prove the
     /// running pod is the commit it pushed. `dev` for a local build. Read at
@@ -52,13 +50,42 @@ pub struct Config {
     pub git_sha: String,
 }
 
+/// Health's internal API, as coach reaches it.
+#[derive(Clone, Debug)]
+pub struct HealthLink {
+    /// In-cluster base URL, no trailing slash.
+    pub url: String,
+    /// `HEALTH_TOKEN`: names coach to health.
+    pub token: String,
+    /// `HEALTH_USER`: the user health reads for coach's token. Anyone else
+    /// signed in to coach gets nothing from health, not this user's data.
+    pub user: String,
+}
+
+impl HealthLink {
+    /// Whether health answers for `user` over this link: only its one user.
+    pub fn serves(&self, user: &str) -> bool {
+        self.user == user
+    }
+}
+
+/// All of `HEALTH_INTERNAL_URL`, `HEALTH_TOKEN` and `HEALTH_USER`, or none.
+pub fn health_link(
+    url: Option<String>,
+    token: Option<String>,
+    user: Option<String>,
+) -> Option<HealthLink> {
+    Some(HealthLink {
+        url: url?.trim_end_matches('/').to_string(),
+        token: token?,
+        user: user?,
+    })
+}
+
 impl Config {
-    /// The health client config, present only when both the URL and token are set.
-    pub fn health(&self) -> Option<(&str, &str)> {
-        match (&self.health_internal_url, &self.health_service_token) {
-            (Some(url), Some(token)) => Some((url.as_str(), token.as_str())),
-            _ => None,
-        }
+    /// The health link, for `user` only if it is the user health reads.
+    pub fn health_for(&self, user: &str) -> Option<&HealthLink> {
+        self.health.as_ref().filter(|h| h.serves(user))
     }
 }
 
@@ -91,10 +118,11 @@ impl Config {
             static_dir: std::env::var("STATIC_DIR").ok(),
             catalog_dir: env_or("CATALOG_DIR", "data/catalog"),
             dev_login_user: std::env::var("DEV_LOGIN_USER").ok(),
-            health_internal_url: std::env::var("HEALTH_INTERNAL_URL")
-                .ok()
-                .map(|u| u.trim_end_matches('/').to_string()),
-            health_service_token: std::env::var("HEALTH_SERVICE_TOKEN").ok(),
+            health: health_link(
+                std::env::var("HEALTH_INTERNAL_URL").ok(),
+                std::env::var("HEALTH_TOKEN").ok(),
+                std::env::var("HEALTH_USER").ok(),
+            ),
             git_sha: env_or("GIT_SHA", "dev"),
         })
     }

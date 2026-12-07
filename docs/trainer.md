@@ -295,7 +295,7 @@ in one place ([`pacing/dose.rs`]): two copies would mean the coach asking one nu
 and the ledger marking another, with the athlete taking the blame for the gap.
 
 Readiness is the half of the ask that isn't in the set history, so it is reconstructed
-by asking health what it knew that morning (`/internal/recovery/history`, composed
+by asking health what it knew that morning (`/internal/v1/recovery/history`, composed
 into a score by coach exactly as today's is — health stays unopinionated, and there is
 one definition of readiness). A day health can't answer for is judged full-effort: a
 missing signal must never invent an easing that didn't happen. Coach deliberately does

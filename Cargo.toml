@@ -14,6 +14,9 @@ members = ["coach-pacing"]
 ts = ["dep:ts-rs", "coach-pacing/ts"]
 
 [dependencies]
+# Health's internal API types, pinned by commit: a renamed field fails this
+# build, not a request (health rust/api).
+health-api = { git = "https://github.com/xinutec/health", rev = "a7e04401ec80d66af7c4412cf21d4e946ee4d51d" }
 # The pure pacing engine + the domain enums it reasons over. Compiled #![no_std]
 # in normal builds — it physically cannot do IO, read the clock, or hold global
 # state (see coach-pacing/src/lib.rs). The shell below threads the clock + DB in.

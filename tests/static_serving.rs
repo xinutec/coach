@@ -62,8 +62,7 @@ async fn get(path: &str) -> (StatusCode, String, String) {
         static_dir: Some(dir.0.to_string_lossy().into_owned()),
         catalog_dir: String::new(),
         dev_login_user: None,
-        health_internal_url: None,
-        health_service_token: None,
+        health: None,
         git_sha: "test".into(),
     };
     let pool = sqlx::MySqlPool::connect_lazy(&cfg.database_url).expect("lazy pool");

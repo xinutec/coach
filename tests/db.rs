@@ -1163,8 +1163,7 @@ mod sign_in {
             static_dir: None,
             catalog_dir: String::new(),
             dev_login_user: None,
-            health_internal_url: None,
-            health_service_token: None,
+            health: None,
             git_sha: "test".into(),
         };
         let app = routes::router(AppState::new(pool, cfg, reqwest::Client::new()));
@@ -1221,8 +1220,7 @@ mod sign_in {
             static_dir: None,
             catalog_dir: String::new(),
             dev_login_user: None,
-            health_internal_url: None,
-            health_service_token: None,
+            health: None,
             git_sha: "test".into(),
         };
         // An old session, due for renewal: it expires within the renewal interval.
@@ -1295,8 +1293,7 @@ mod sign_in {
             static_dir: None,
             catalog_dir: String::new(),
             dev_login_user: None,
-            health_internal_url: None,
-            health_service_token: None,
+            health: None,
             git_sha: "test".into(),
         };
         let signed = session::create_session(
@@ -1401,8 +1398,7 @@ mod per_user {
             static_dir: None,
             catalog_dir: String::new(),
             dev_login_user: None,
-            health_internal_url: None,
-            health_service_token: None,
+            health: None,
             git_sha: "test".into(),
         }
     }

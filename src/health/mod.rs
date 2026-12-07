@@ -3,15 +3,22 @@
 //! which place the user is in right now, to auto-select a location, and (c) read
 //! raw recovery data for the readiness model.
 //!
+//! It speaks health's `/internal/v1`, in the types `health-api` shares, with a
+//! token that names coach; health reads one user's data for it
+//! (`Config::health_for`).
+//!
 //! Every call is best-effort: on any error, timeout, or misconfiguration it
-//! returns empty/`None` and logs at debug — a coach request must never fail
-//! because health is slow or down. The feature is off entirely unless both
-//! `HEALTH_INTERNAL_URL` and `HEALTH_SERVICE_TOKEN` are set (see `Config::health`).
+//! returns empty/`None` — a coach request must never fail because health is
+//! slow or down. A failure is logged at warn: at debug, months of refused
+//! calls once went unseen.
 
 use std::time::Duration;
 
 use chrono::NaiveDate;
+use health_api::v1;
 use serde::{Deserialize, Serialize};
+
+use crate::config::HealthLink;
 
 /// Venue categories (health's coarse OSM class) that aren't training places, so
 /// coach hides them from the link picker. Everything else — leisure (parks,
@@ -57,93 +64,105 @@ impl DetectedPlace {
     }
 }
 
-/// The place the user is currently in (health's `/internal/place/current`).
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CurrentPlace {
-    pub id: i64,
+impl From<v1::Place> for DetectedPlace {
+    fn from(p: v1::Place) -> Self {
+        DetectedPlace {
+            id: p.id,
+            label: p.label,
+            amenity_label: p.amenity_label,
+            named: p.named,
+            category: p.category,
+            last_seen_ts: p.last_seen_ts,
+        }
+    }
 }
 
 // `Stat` and `Recovery` are pure data the readiness model consumes; they live in
 // the `coach-pacing` core and are re-exported here for the fetchers below.
 pub use coach_pacing::health::{Recovery, Stat};
 
-/// The same raw recovery *as of* a past day (`/internal/recovery/history`), for the
-/// ledger to judge an eased session as eased.
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// The same raw recovery *as of* a past day, for the ledger to judge an eased
+/// session as eased.
+#[derive(Clone, Debug)]
 pub struct DayRecovery {
     pub as_of: NaiveDate,
-    #[serde(flatten)]
     pub recovery: Recovery,
 }
 
-const TIMEOUT: Duration = Duration::from_secs(3);
-const HEADER: &str = "X-Service-Token";
+fn stat(s: v1::Stat) -> Stat {
+    Stat {
+        latest: s.latest,
+        mean: s.mean,
+        sd: s.sd,
+        n: s.n,
+    }
+}
 
-/// List the user's detected places. Empty on any failure.
-pub async fn places(
-    http: &reqwest::Client,
-    base: &str,
-    token: &str,
-    user: &str,
-) -> Vec<DetectedPlace> {
-    match get::<Vec<DetectedPlace>>(http, base, "/internal/places", token, user).await {
-        Ok(v) => v,
+fn recovery_of(r: v1::Recovery) -> Recovery {
+    Recovery {
+        sleep_hours: r.sleep_hours,
+        hrv: r.hrv.map(stat),
+        resting_hr: r.resting_hr.map(stat),
+    }
+}
+
+const TIMEOUT: Duration = Duration::from_secs(3);
+
+/// The owner's detected places. Empty on any failure.
+pub async fn places(http: &reqwest::Client, link: &HealthLink) -> Vec<DetectedPlace> {
+    match get::<Vec<v1::Place>>(http, link, v1::PLACES, &[]).await {
+        Ok(v) => v.into_iter().map(DetectedPlace::from).collect(),
         Err(e) => {
-            tracing::debug!("health places lookup failed: {e:#}");
+            tracing::warn!("health places lookup failed: {e:#}");
             Vec::new()
         }
     }
 }
 
-/// The place the user is currently in, or `None` (also on any failure).
-pub async fn current_place(
-    http: &reqwest::Client,
-    base: &str,
-    token: &str,
-    user: &str,
-) -> Option<CurrentPlace> {
-    match get::<Option<CurrentPlace>>(http, base, "/internal/place/current", token, user).await {
-        Ok(v) => v,
+/// The id of the place the owner is in now, or `None` (also on any failure).
+pub async fn current_place(http: &reqwest::Client, link: &HealthLink) -> Option<i64> {
+    match get::<Option<v1::CurrentPlace>>(http, link, v1::PLACE_NOW, &[]).await {
+        Ok(v) => v.map(|p| p.id),
         Err(e) => {
-            tracing::debug!("health current-place lookup failed: {e:#}");
+            tracing::warn!("health current-place lookup failed: {e:#}");
             None
         }
     }
 }
 
-/// The user's raw recovery as of each day in `from..=to`, oldest first. Empty on
-/// any failure — the ledger then judges those days as full-effort.
+/// The owner's raw recovery as of each day in `from..=to`, oldest first. Empty
+/// on any failure — the ledger then judges those days as full-effort.
 pub async fn recovery_history(
     http: &reqwest::Client,
-    base: &str,
-    token: &str,
-    user: &str,
+    link: &HealthLink,
     from: NaiveDate,
     to: NaiveDate,
 ) -> Vec<DayRecovery> {
-    let path = format!("/internal/recovery/history?from={from}&to={to}");
-    match get::<Vec<DayRecovery>>(http, base, &path, token, user).await {
-        Ok(v) => v,
+    let range = [("from", from.to_string()), ("to", to.to_string())];
+    match get::<Vec<v1::Recovery>>(http, link, v1::RECOVERY_HISTORY, &range).await {
+        Ok(v) => v
+            .into_iter()
+            .filter_map(|r| {
+                let as_of = NaiveDate::parse_from_str(&r.as_of, "%Y-%m-%d").ok()?;
+                Some(DayRecovery {
+                    as_of,
+                    recovery: recovery_of(r),
+                })
+            })
+            .collect(),
         Err(e) => {
-            tracing::debug!("health recovery history lookup failed: {e:#}");
+            tracing::warn!("health recovery history lookup failed: {e:#}");
             Vec::new()
         }
     }
 }
 
-/// The user's raw recovery data, or `None` (also on any failure).
-pub async fn recovery(
-    http: &reqwest::Client,
-    base: &str,
-    token: &str,
-    user: &str,
-) -> Option<Recovery> {
-    match get::<Recovery>(http, base, "/internal/recovery", token, user).await {
-        Ok(v) => Some(v),
+/// The owner's raw recovery this morning, or `None` (also on any failure).
+pub async fn recovery(http: &reqwest::Client, link: &HealthLink) -> Option<Recovery> {
+    match get::<v1::Recovery>(http, link, v1::RECOVERY, &[]).await {
+        Ok(v) => Some(recovery_of(v)),
         Err(e) => {
-            tracing::debug!("health recovery lookup failed: {e:#}");
+            tracing::warn!("health recovery lookup failed: {e:#}");
             None
         }
     }
@@ -151,16 +170,17 @@ pub async fn recovery(
 
 async fn get<T: for<'de> Deserialize<'de>>(
     http: &reqwest::Client,
-    base: &str,
+    link: &HealthLink,
     path: &str,
-    token: &str,
-    user: &str,
+    query: &[(&str, String)],
 ) -> anyhow::Result<T> {
-    let mut url = url::Url::parse(&format!("{base}{path}"))?;
-    url.query_pairs_mut().append_pair("user", user);
+    let mut url = url::Url::parse(&format!("{}{path}", link.url))?;
+    if !query.is_empty() {
+        url.query_pairs_mut().extend_pairs(query);
+    }
     let resp = http
         .get(url)
-        .header(HEADER, token)
+        .header(v1::TOKEN_HEADER, &link.token)
         .timeout(TIMEOUT)
         .send()
         .await?

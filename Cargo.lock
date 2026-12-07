@@ -343,6 +343,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "coach-pacing",
+ "health-api",
  "hex",
  "hmac",
  "http-body-util",
@@ -796,6 +797,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "824e001ac4f3012dd16a264bec811403a67ca9deb6c102fc5049b32c4574b35f"
 dependencies = [
  "hashbrown 0.16.1",
+]
+
+[[package]]
+name = "health-api"
+version = "0.1.0"
+source = "git+https://github.com/xinutec/health?rev=a7e04401ec80d66af7c4412cf21d4e946ee4d51d#a7e04401ec80d66af7c4412cf21d4e946ee4d51d"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

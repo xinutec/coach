@@ -19,13 +19,13 @@ pub async fn detected(
     State(app): State<AppState>,
     AuthUser(user): AuthUser,
 ) -> Result<Json<Vec<DetectedPlace>>, AppError> {
-    let Some((base, token)) = app.cfg.health() else {
+    let Some(link) = app.cfg.health_for(&user.user_id) else {
         return Ok(Json(Vec::new()));
     };
     // Only offer places worth training at: drop health's indistinguishable
     // unnamed "Stay" clusters and clearly non-training venues (restaurants,
     // shops, transport hubs) — see DetectedPlace::is_trainable.
-    let places = health::places(&app.http, base, token, &user.user_id)
+    let places = health::places(&app.http, link)
         .await
         .into_iter()
         .filter(DetectedPlace::is_trainable)
@@ -47,9 +47,9 @@ pub async fn current(
 /// missing piece (integration off, health down, no fix, no linked location)
 /// yields `None`.
 async fn resolve_current(app: &AppState, user_id: &str) -> Option<i64> {
-    let (base, token) = app.cfg.health()?;
-    let place = health::current_place(&app.http, base, token, user_id).await?;
-    location_repo::by_health_place(&app.pool, user_id, place.id)
+    let link = app.cfg.health_for(user_id)?;
+    let place = health::current_place(&app.http, link).await?;
+    location_repo::by_health_place(&app.pool, user_id, place)
         .await
         .ok()
         .flatten()

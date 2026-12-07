@@ -57,8 +57,8 @@ const READINESS_HISTORY_DAYS: i64 = 120;
 /// off, health down, no usable biometrics) yields `None` and the engine falls
 /// back to its volume heuristic.
 async fn fetch_readiness(app: &AppState, user_id: &str) -> Option<Readiness> {
-    let (base, token) = app.cfg.health()?;
-    let recovery = health::recovery(&app.http, base, token, user_id).await?;
+    let link = app.cfg.health_for(user_id)?;
+    let recovery = health::recovery(&app.http, link).await?;
     readiness::readiness(&recovery)
 }
 
@@ -71,12 +71,12 @@ async fn fetch_readiness(app: &AppState, user_id: &str) -> Option<Readiness> {
 ///
 /// Best-effort throughout: an empty map means every day is judged full-effort.
 async fn fetch_readiness_history(app: &AppState, user_id: &str) -> BTreeMap<NaiveDate, Readiness> {
-    let Some((base, token)) = app.cfg.health() else {
+    let Some(link) = app.cfg.health_for(user_id) else {
         return BTreeMap::new();
     };
     let to: NaiveDate = Utc::now().date_naive();
     let from = to - Duration::days(READINESS_HISTORY_DAYS);
-    health::recovery_history(&app.http, base, token, user_id, from, to)
+    health::recovery_history(&app.http, link, from, to)
         .await
         .into_iter()
         .filter_map(|d| readiness::readiness(&d.recovery).map(|r| (d.as_of, r)))
