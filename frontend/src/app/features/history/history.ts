@@ -43,8 +43,8 @@ export class HistoryPage {
   readonly openSets = signal<Set<string>>(new Set());
   private didInitExpanded = false;
 
-  // logged_at is stored UTC; append 'Z' so the browser renders local time.
   private local(loggedAt: string): Date {
+    // dev-lint: allow-zone-guessed /api/sets stores and sends logged_at as UTC; 'Z' renders it local
     return new Date(loggedAt + 'Z');
   }
 
