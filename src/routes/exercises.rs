@@ -62,6 +62,7 @@ fn blob_response(
     }
     (
         StatusCode::OK,
+        // dev-lint: allow-served-type-unsandboxed the seed's own committed pictures and loops, never a user's upload
         [
             (header::CONTENT_TYPE, content_type),
             (header::ETAG, etag),
