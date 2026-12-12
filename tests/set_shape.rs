@@ -9,6 +9,7 @@
 
 use coach::exercise::types::Metric;
 use coach::workout::types::NewSet;
+use coach_pacing::domain::ExerciseId;
 
 fn set(reps: Option<i32>, load_kg: Option<f64>, hold_s: Option<i32>) -> NewSet {
     carry(reps, load_kg, hold_s, None)
@@ -22,7 +23,7 @@ fn carry(
     distance_m: Option<i32>,
 ) -> NewSet {
     NewSet {
-        exercise_id: 1,
+        exercise_id: ExerciseId(1),
         reps,
         load_kg,
         hold_s,

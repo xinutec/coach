@@ -8,7 +8,9 @@ use sqlx::{MySqlConnection, MySqlPool};
 
 use super::loads;
 use super::types::{EquipmentOption, Location, LocationPatch, LocationRow, NewLocation, Plate};
+use crate::location::types::LocationId;
 use coach_pacing::domain::EquipmentId;
+use health_api::v1::PlaceId;
 
 macro_rules! loc_cols {
     () => {
@@ -37,7 +39,7 @@ pub async fn list(pool: &MySqlPool, user_id: &str) -> Result<Vec<Location>> {
     Ok(locs)
 }
 
-pub async fn get(pool: &MySqlPool, user_id: &str, id: i64) -> Result<Option<Location>> {
+pub async fn get(pool: &MySqlPool, user_id: &str, id: LocationId) -> Result<Option<Location>> {
     let row = sqlx::query_as::<_, LocationRow>(concat!(
         "SELECT ",
         loc_cols!(),
@@ -72,7 +74,7 @@ pub async fn create(pool: &MySqlPool, user_id: &str, n: &NewLocation) -> Result<
     .bind(n.health_place_id)
     .execute(&mut *tx)
     .await?;
-    let id = crate::db::inserted_id(&res)?;
+    let id = LocationId(crate::db::inserted_id(&res)?);
     set_equipment(&mut tx, id, &n.equipment).await?;
     set_options(&mut tx, id, &n.equipment_options).await?;
     set_plates(&mut tx, id, &n.plates).await?;
@@ -85,7 +87,7 @@ pub async fn create(pool: &MySqlPool, user_id: &str, n: &NewLocation) -> Result<
 pub async fn patch(
     pool: &MySqlPool,
     user_id: &str,
-    id: i64,
+    id: LocationId,
     p: &LocationPatch,
 ) -> Result<Option<Location>> {
     if get(pool, user_id, id).await?.is_none() {
@@ -133,7 +135,7 @@ pub async fn patch(
     get(pool, user_id, id).await
 }
 
-pub async fn delete(pool: &MySqlPool, user_id: &str, id: i64) -> Result<bool> {
+pub async fn delete(pool: &MySqlPool, user_id: &str, id: LocationId) -> Result<bool> {
     let res = sqlx::query(
         "UPDATE locations SET deleted_at = NOW() \
          WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
@@ -150,9 +152,9 @@ pub async fn delete(pool: &MySqlPool, user_id: &str, id: i64) -> Result<bool> {
 pub async fn by_health_place(
     pool: &MySqlPool,
     user_id: &str,
-    health_place_id: i64,
-) -> Result<Option<i64>> {
-    let row: Option<(i64,)> = sqlx::query_as(
+    health_place_id: PlaceId,
+) -> Result<Option<LocationId>> {
+    let row: Option<(LocationId,)> = sqlx::query_as(
         "SELECT id FROM locations \
          WHERE user_id = ? AND health_place_id = ? AND deleted_at IS NULL LIMIT 1",
     )
@@ -167,7 +169,7 @@ pub async fn by_health_place(
 pub async fn equipment_ids(
     pool: &MySqlPool,
     user_id: &str,
-    location_id: i64,
+    location_id: LocationId,
 ) -> Result<Option<Vec<EquipmentId>>> {
     // Ownership check first (a foreign location id must not leak equipment).
     if get(pool, user_id, location_id).await?.is_none() {
@@ -192,7 +194,7 @@ pub async fn equipment_ids(
 /// which only the exercise knows. `loads::loads_for` does that per exercise.
 pub async fn kit_loads(
     pool: &MySqlPool,
-    location_id: i64,
+    location_id: LocationId,
 ) -> Result<HashMap<EquipmentId, loads::KitLoads>> {
     let plates = load_plates(pool, location_id).await?;
     let rows: Vec<KitRow> = sqlx::query_as(
@@ -227,7 +229,7 @@ pub async fn kit_loads(
     for (id, kit) in map.iter_mut() {
         kit.plates = plates
             .iter()
-            .filter(|p| p.equipment_id.is_none_or(|e| EquipmentId(e) == *id))
+            .filter(|p| p.equipment_id.is_none_or(|e| e == *id))
             .map(|p| loads::Plate {
                 kg: p.load_kg,
                 qty: p.qty,
@@ -257,14 +259,14 @@ type OptionRow = (
 /// here draws from), carried as both id (for the engine's load expansion) and slug
 /// (for the wire), plus its size and how many you own.
 struct PlateRow {
-    equipment_id: Option<i64>,
+    equipment_id: Option<EquipmentId>,
     equipment: Option<String>,
     load_kg: f64,
     qty: Option<u32>,
 }
 
 /// A location's plates (ascending).
-async fn load_plates(pool: &MySqlPool, location_id: i64) -> Result<Vec<PlateRow>> {
+async fn load_plates(pool: &MySqlPool, location_id: LocationId) -> Result<Vec<PlateRow>> {
     let rows: Vec<PlateSqlRow> = sqlx::query_as(
         "SELECT p.equipment_id, eq.slug, p.load_kg, p.qty \
          FROM location_plate p LEFT JOIN equipment eq ON eq.id = p.equipment_id \
@@ -276,7 +278,7 @@ async fn load_plates(pool: &MySqlPool, location_id: i64) -> Result<Vec<PlateRow>
     Ok(rows
         .into_iter()
         .map(|(equipment_id, equipment, load_kg, qty)| PlateRow {
-            equipment_id,
+            equipment_id: equipment_id.map(EquipmentId),
             equipment,
             load_kg,
             qty: qty.and_then(|q| u32::try_from(q).ok()),
@@ -285,7 +287,7 @@ async fn load_plates(pool: &MySqlPool, location_id: i64) -> Result<Vec<PlateRow>
 }
 
 /// A location's plates as the wire sees them (kit named by slug).
-async fn plates_wire(pool: &MySqlPool, location_id: i64) -> Result<Vec<Plate>> {
+async fn plates_wire(pool: &MySqlPool, location_id: LocationId) -> Result<Vec<Plate>> {
     Ok(load_plates(pool, location_id)
         .await?
         .into_iter()
@@ -299,7 +301,11 @@ async fn plates_wire(pool: &MySqlPool, location_id: i64) -> Result<Vec<Plate>> {
 
 /// Replace a location's plate set. A plate with no `equipment` lands in the shared
 /// pool (the sub-select yields NULL), which is what an Olympic disc is.
-async fn set_plates(conn: &mut MySqlConnection, location_id: i64, plates: &[Plate]) -> Result<()> {
+async fn set_plates(
+    conn: &mut MySqlConnection,
+    location_id: LocationId,
+    plates: &[Plate],
+) -> Result<()> {
     sqlx::query("DELETE FROM location_plate WHERE location_id = ?")
         .bind(location_id)
         .execute(&mut *conn)
@@ -323,7 +329,7 @@ async fn set_plates(conn: &mut MySqlConnection, location_id: i64, plates: &[Plat
 /// `kind` of 'bar' is a loadable bar/handle (its weight, how many you own, and how
 /// many discs its sleeve takes); untagged rows are a fixed weight (`load_kg` + how
 /// many of it) or a band (`label`). Plates live on the location, not here.
-async fn load_options(pool: &MySqlPool, location_id: i64) -> Result<Vec<EquipmentOption>> {
+async fn load_options(pool: &MySqlPool, location_id: LocationId) -> Result<Vec<EquipmentOption>> {
     let rows: Vec<OptionRow> = sqlx::query_as(
         "SELECT eq.slug, o.load_kg, o.label, o.kind, o.qty, o.plate_slots \
          FROM location_equipment_option o JOIN equipment eq ON eq.id = o.equipment_id \
@@ -368,7 +374,7 @@ async fn load_options(pool: &MySqlPool, location_id: i64) -> Result<Vec<Equipmen
 /// and each loadable bar's own weight (a 'bar' row). Plates are set separately.
 async fn set_options(
     conn: &mut MySqlConnection,
-    location_id: i64,
+    location_id: LocationId,
     opts: &[EquipmentOption],
 ) -> Result<()> {
     sqlx::query("DELETE FROM location_equipment_option WHERE location_id = ?")
@@ -432,7 +438,7 @@ async fn set_options(
 )]
 async fn insert_option(
     conn: &mut MySqlConnection,
-    location_id: i64,
+    location_id: LocationId,
     slug: &str,
     kind: Option<&str>,
     load: Option<f64>,
@@ -467,7 +473,7 @@ async fn clear_default(conn: &mut MySqlConnection, user_id: &str) -> Result<()> 
 
 async fn set_equipment(
     conn: &mut MySqlConnection,
-    location_id: i64,
+    location_id: LocationId,
     slugs: &[String],
 ) -> Result<()> {
     sqlx::query("DELETE FROM location_equipment WHERE location_id = ?")

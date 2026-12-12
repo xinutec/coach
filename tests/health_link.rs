@@ -9,8 +9,8 @@ use chrono::NaiveDate;
 use coach::config::{HealthLink, health_link};
 use coach::health;
 use health_api::v1::{
-    CurrentPlace, PLACE_NOW, PLACES, Place, RECOVERY, RECOVERY_HISTORY, Recovery, RecoveryRange,
-    Stat, TOKEN_HEADER,
+    CurrentPlace, PLACE_NOW, PLACES, Place, PlaceId, RECOVERY, RECOVERY_HISTORY, Recovery,
+    RecoveryRange, Stat, TOKEN_HEADER,
 };
 
 fn named(h: &HeaderMap) -> Result<(), StatusCode> {
@@ -41,7 +41,7 @@ async fn stand_in() -> String {
             get(|h: HeaderMap| async move {
                 named(&h)?;
                 Ok::<_, StatusCode>(Json(vec![Place {
-                    id: 7,
+                    id: PlaceId(7),
                     label: "Gym".into(),
                     amenity_label: Some("fitness_centre".into()),
                     named: true,
@@ -55,7 +55,7 @@ async fn stand_in() -> String {
             get(|h: HeaderMap| async move {
                 named(&h)?;
                 Ok::<_, StatusCode>(Json(Some(CurrentPlace {
-                    id: 7,
+                    id: PlaceId(7),
                     label: "Gym".into(),
                 })))
             }),
@@ -93,7 +93,7 @@ async fn health_is_read_with_coachs_token_in_coachs_types() {
     let places = health::places(&http, &l).await;
     assert_eq!(places.len(), 1);
     assert!(places[0].is_trainable());
-    assert_eq!(health::current_place(&http, &l).await, Some(7));
+    assert_eq!(health::current_place(&http, &l).await, Some(PlaceId(7)));
 
     let r = health::recovery(&http, &l).await.unwrap();
     assert_eq!(r.sleep_hours, Some(7.5));

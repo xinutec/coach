@@ -802,9 +802,10 @@ dependencies = [
 [[package]]
 name = "health-api"
 version = "0.1.0"
-source = "git+https://github.com/xinutec/health?rev=a7e04401ec80d66af7c4412cf21d4e946ee4d51d#a7e04401ec80d66af7c4412cf21d4e946ee4d51d"
+source = "git+https://github.com/xinutec/health?rev=2806774b9322bdec7f7fed58f36d2bc12142daf8#2806774b9322bdec7f7fed58f36d2bc12142daf8"
 dependencies = [
  "serde",
+ "sqlx",
 ]
 
 [[package]]

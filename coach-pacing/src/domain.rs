@@ -53,6 +53,14 @@ macro_rules! row_id {
                 self.0.fmt(f)
             }
         }
+
+        /// For the shell's row structs, which decode a column with
+        /// `#[sqlx(try_from = "i64")]`: this crate has no sqlx.
+        impl From<i64> for $name {
+            fn from(id: i64) -> Self {
+                $name(id)
+            }
+        }
     };
 }
 

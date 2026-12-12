@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 
 use crate::error::AppError;
 use crate::location::repo;
-use crate::location::types::{Location, LocationPatch, NewLocation};
+use crate::location::types::{Location, LocationId, LocationPatch, NewLocation};
 use crate::session::AuthUser;
 use crate::state::AppState;
 
@@ -34,7 +34,7 @@ pub async fn create(
 pub async fn patch(
     State(app): State<AppState>,
     AuthUser(user): AuthUser,
-    Path(id): Path<i64>,
+    Path(id): Path<LocationId>,
     Json(body): Json<LocationPatch>,
 ) -> Result<Json<Location>, AppError> {
     if let Some(problem) = body.problem() {
@@ -50,7 +50,7 @@ pub async fn patch(
 pub async fn delete(
     State(app): State<AppState>,
     AuthUser(user): AuthUser,
-    Path(id): Path<i64>,
+    Path(id): Path<LocationId>,
 ) -> Result<StatusCode, AppError> {
     if repo::delete(&app.pool, &user.user_id, id).await? {
         Ok(StatusCode::NO_CONTENT)

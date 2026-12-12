@@ -11,7 +11,7 @@ use crate::equipment::repo as equipment_repo;
 use crate::exercise::repo as ex_repo;
 use crate::exercise::types::Exercise;
 use crate::location::{loads, repo as location_repo};
-use coach_pacing::domain::{EquipmentId, ExerciseId};
+use coach_pacing::domain::EquipmentId;
 
 /// The heaviest load `exercise` can be built to with this user's weights, across
 /// **every** location, since a logged set carries no location. `None` when there is
@@ -26,7 +26,7 @@ pub async fn heaviest_buildable(
         return Ok(None);
     }
     let equip_by_ex = ex_repo::equipment_by_exercise(pool).await?;
-    let Some(ex_equipment) = equip_by_ex.get(&ExerciseId(exercise.id)) else {
+    let Some(ex_equipment) = equip_by_ex.get(&exercise.id) else {
         return Ok(None);
     };
     // The catalog's `weighted` flag, not a guess from the category — the same
@@ -35,7 +35,7 @@ pub async fn heaviest_buildable(
         .await?
         .into_iter()
         .filter(|e| e.weighted)
-        .map(|e| EquipmentId(e.id))
+        .map(|e| e.id)
         .collect();
     let implements = u32::try_from(exercise.implements).unwrap_or(1).max(1);
 

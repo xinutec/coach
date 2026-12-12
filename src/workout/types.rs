@@ -4,7 +4,7 @@ use chrono::NaiveDateTime;
 use serde::{Deserialize, Serialize};
 
 use crate::exercise::types::Metric;
-use coach_pacing::domain::LoggedSet;
+use coach_pacing::domain::{ExerciseId, LoggedSet, SetId};
 
 #[derive(Clone, Debug, Serialize, sqlx::FromRow)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -12,9 +12,11 @@ use coach_pacing::domain::LoggedSet;
 #[cfg_attr(feature = "ts", ts(export))]
 pub struct WorkoutSet {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
-    pub id: i64,
+    #[sqlx(try_from = "i64")]
+    pub id: SetId,
     #[cfg_attr(feature = "ts", ts(type = "number"))]
-    pub exercise_id: i64,
+    #[sqlx(try_from = "i64")]
+    pub exercise_id: ExerciseId,
     pub logged_at: NaiveDateTime,
     pub reps: Option<i32>,
     pub load_kg: Option<f64>,
@@ -31,7 +33,7 @@ pub struct WorkoutSet {
 #[cfg_attr(feature = "ts", ts(export))]
 pub struct NewSet {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
-    pub exercise_id: i64,
+    pub exercise_id: ExerciseId,
     pub reps: Option<i32>,
     pub load_kg: Option<f64>,
     pub hold_s: Option<i32>,
@@ -58,7 +60,7 @@ const NOTE_MAX: usize = 255;
 /// [`repo::create`]: super::repo::create
 #[derive(Debug)]
 pub struct ValidSet {
-    pub exercise_id: i64,
+    pub exercise_id: ExerciseId,
     pub performed: LoggedSet,
     pub rpe: Option<i32>,
     pub note: Option<String>,

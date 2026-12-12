@@ -9,6 +9,7 @@ use serde::Deserialize;
 
 use crate::error::AppError;
 use crate::health;
+use crate::location::types::LocationId;
 use crate::pacing::types::{PacingNow, Readiness};
 use crate::pacing::{readiness, service};
 use crate::session::AuthUser;
@@ -18,7 +19,7 @@ use crate::state::AppState;
 #[serde(rename_all = "camelCase")]
 pub struct NowQuery {
     /// Optional location to make the suggestion location-aware.
-    pub location_id: Option<i64>,
+    pub location_id: Option<LocationId>,
 }
 
 /// GET /api/pacing/now[?locationId=] → the current coach verdict (what to do,

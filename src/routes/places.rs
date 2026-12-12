@@ -9,7 +9,7 @@ use axum::extract::State;
 use crate::error::AppError;
 use crate::health::{self, DetectedPlace};
 use crate::location::repo as location_repo;
-use crate::location::types::CurrentLocation;
+use crate::location::types::{CurrentLocation, LocationId};
 use crate::session::AuthUser;
 use crate::state::AppState;
 
@@ -46,7 +46,7 @@ pub async fn current(
 /// Best-effort: current health place → the user's location linked to it. Any
 /// missing piece (integration off, health down, no fix, no linked location)
 /// yields `None`.
-async fn resolve_current(app: &AppState, user_id: &str) -> Option<i64> {
+async fn resolve_current(app: &AppState, user_id: &str) -> Option<LocationId> {
     let link = app.cfg.health_for(user_id)?;
     let place = health::current_place(&app.http, link).await?;
     location_repo::by_health_place(&app.pool, user_id, place)

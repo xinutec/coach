@@ -23,6 +23,7 @@ pub mod render;
 
 use crate::exercise::animation;
 use crate::exercise::image;
+use coach_pacing::domain::ExerciseId;
 
 #[derive(Deserialize)]
 struct SeedEquipment {
@@ -154,14 +155,14 @@ fn bundle_hash(dir: &Path) -> Result<String> {
 /// and muscles, silently narrowing what the trainer offers. New rows take the same
 /// path. It uses one connection for the whole pass, since a connection per exercise
 /// starves the pool when seeds run concurrently, as the tests do.
-async fn relink(conn: &mut MySqlConnection, ex: &SeedExercise, id: i64) -> Result<()> {
+async fn relink(conn: &mut MySqlConnection, ex: &SeedExercise, id: ExerciseId) -> Result<()> {
     let mut tx = conn.begin().await?;
     sqlx::query("DELETE FROM exercise_equipment WHERE exercise_id = ?")
-        .bind(id)
+        .bind(id.get())
         .execute(&mut *tx)
         .await?;
     sqlx::query("DELETE FROM exercise_muscle WHERE exercise_id = ?")
-        .bind(id)
+        .bind(id.get())
         .execute(&mut *tx)
         .await?;
     for slug in &ex.equipment {
@@ -169,7 +170,7 @@ async fn relink(conn: &mut MySqlConnection, ex: &SeedExercise, id: i64) -> Resul
             "INSERT IGNORE INTO exercise_equipment (exercise_id, equipment_id) \
              SELECT ?, id FROM equipment WHERE slug = ?",
         )
-        .bind(id)
+        .bind(id.get())
         .bind(slug)
         .execute(&mut *tx)
         .await?;
@@ -179,7 +180,7 @@ async fn relink(conn: &mut MySqlConnection, ex: &SeedExercise, id: i64) -> Resul
             "INSERT IGNORE INTO exercise_muscle (exercise_id, muscle_id, role) \
              SELECT ?, id, ? FROM muscles WHERE slug = ?",
         )
-        .bind(id)
+        .bind(id.get())
         .bind(&l.role)
         .bind(&l.slug)
         .execute(&mut *tx)
@@ -262,25 +263,29 @@ pub async fn run(pool: &MySqlPool, catalog_dir: &str) -> Result<()> {
     }
 
     // Exercises: insert new ones, reconcile existing ones (see the module note).
-    let existing: HashMap<String, i64> = sqlx::query_as("SELECT slug, id FROM exercises")
-        .fetch_all(pool)
-        .await?
-        .into_iter()
-        .collect();
+    let existing: HashMap<String, ExerciseId> =
+        sqlx::query_as::<_, (String, i64)>("SELECT slug, id FROM exercises")
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .map(|(slug, id)| (slug, ExerciseId(id)))
+            .collect();
     // What each exercise currently serves, by the etag of those bytes. Presence alone
     // would make the first file permanent; the etag lets a new or re-rendered one land,
     // while an unchanged bundle writes nothing.
-    let loop_etag: HashMap<i64, String> =
-        sqlx::query_as("SELECT exercise_id, etag FROM exercise_loops")
+    let loop_etag: HashMap<ExerciseId, String> =
+        sqlx::query_as::<_, (i64, String)>("SELECT exercise_id, etag FROM exercise_loops")
             .fetch_all(pool)
             .await?
             .into_iter()
+            .map(|(id, etag)| (ExerciseId(id), etag))
             .collect();
-    let image_etag: HashMap<i64, String> =
-        sqlx::query_as("SELECT exercise_id, etag FROM exercise_images")
+    let image_etag: HashMap<ExerciseId, String> =
+        sqlx::query_as::<_, (i64, String)>("SELECT exercise_id, etag FROM exercise_images")
             .fetch_all(pool)
             .await?
             .into_iter()
+            .map(|(id, etag)| (ExerciseId(id), etag))
             .collect();
 
     let exercises: Vec<SeedExercise> = serde_json::from_slice(&exercises_bytes)
@@ -323,7 +328,7 @@ pub async fn run(pool: &MySqlPool, catalog_dir: &str) -> Result<()> {
                 .bind(&ex.summary)
                 .bind(credit_text)
                 .bind(credit_url)
-                .bind(id)
+                .bind(id.get())
                 .execute(pool)
                 .await?;
                 reconciled += 1;
@@ -356,7 +361,7 @@ pub async fn run(pool: &MySqlPool, catalog_dir: &str) -> Result<()> {
                 .await
                 .with_context(|| format!("inserting exercise {}", ex.slug))?;
                 inserted += 1;
-                crate::db::inserted_id(&res)?
+                ExerciseId(crate::db::inserted_id(&res)?)
             }
         };
 

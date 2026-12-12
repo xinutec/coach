@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::equipment::types::Equipment;
 use crate::muscle::types::{MuscleRole, Region};
+use coach_pacing::domain::ExerciseId;
 
 macro_rules! db_str {
     ($name:ident { $($variant:ident => $s:literal),+ $(,)? }) => {
@@ -65,7 +66,7 @@ db_str!(Position {
 #[cfg_attr(feature = "ts", ts(export))]
 pub struct Exercise {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
-    pub id: i64,
+    pub id: ExerciseId,
     pub slug: String,
     pub name: String,
     pub variation: Option<String>,
@@ -93,7 +94,8 @@ pub struct Exercise {
 
 #[derive(sqlx::FromRow)]
 pub(crate) struct ExerciseListRow {
-    pub id: i64,
+    #[sqlx(try_from = "i64")]
+    pub id: ExerciseId,
     pub slug: String,
     pub name: String,
     pub variation: Option<String>,
@@ -185,7 +187,7 @@ impl TryFrom<ExerciseMuscleRow> for ExerciseMuscle {
 #[cfg_attr(feature = "ts", ts(export))]
 pub struct ExerciseDetail {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
-    pub id: i64,
+    pub id: ExerciseId,
     pub slug: String,
     pub name: String,
     pub variation: Option<String>,
@@ -221,7 +223,8 @@ pub struct ImageCredit {
 
 #[derive(sqlx::FromRow)]
 pub(crate) struct ExerciseDetailRow {
-    pub id: i64,
+    #[sqlx(try_from = "i64")]
+    pub id: ExerciseId,
     pub slug: String,
     pub name: String,
     pub variation: Option<String>,

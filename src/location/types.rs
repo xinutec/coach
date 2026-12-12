@@ -1,7 +1,22 @@
 //! Location wire types. `equipment` is the set of equipment slugs available at
 //! the location (the frontend has the full catalog from /api/equipment).
 
+use health_api::v1::PlaceId;
 use serde::{Deserialize, Deserializer, Serialize};
+
+/// A row in `locations`: its own type, so it cannot be passed where another
+/// number is meant. A plain number in SQL, URLs and JSON.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, sqlx::Type, Serialize, Deserialize,
+)]
+#[sqlx(transparent)]
+pub struct LocationId(pub i64);
+
+impl std::fmt::Display for LocationId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
 
 /// Distinguish an absent field from an explicit `null` in a PATCH body: absent →
 /// `None` (leave unchanged), `null` → `Some(None)` (clear), value → `Some(Some)`.
@@ -72,7 +87,7 @@ pub struct Plate {
 #[cfg_attr(feature = "ts", ts(export))]
 pub struct Location {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
-    pub id: i64,
+    pub id: LocationId,
     pub name: String,
     pub is_default: bool,
     /// Room here to jump or throw; without it the coach offers no power work.
@@ -85,17 +100,17 @@ pub struct Location {
     pub plates: Vec<Plate>,
     /// health-sync focus_place this location is linked to (for auto-select), if any.
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
-    pub health_place_id: Option<i64>,
+    pub health_place_id: Option<PlaceId>,
 }
 
 #[derive(sqlx::FromRow)]
 pub(crate) struct LocationRow {
-    pub id: i64,
+    pub id: LocationId,
     pub name: String,
     pub is_default: bool,
     pub room_for_power: bool,
     pub equipment_csv: Option<String>,
-    pub health_place_id: Option<i64>,
+    pub health_place_id: Option<PlaceId>,
 }
 
 impl From<LocationRow> for Location {
@@ -125,7 +140,7 @@ impl From<LocationRow> for Location {
 #[cfg_attr(feature = "ts", ts(export))]
 pub struct CurrentLocation {
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
-    pub location_id: Option<i64>,
+    pub location_id: Option<LocationId>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -147,7 +162,7 @@ pub struct NewLocation {
     pub plates: Vec<Plate>,
     #[serde(default)]
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
-    pub health_place_id: Option<i64>,
+    pub health_place_id: Option<PlaceId>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -167,7 +182,7 @@ pub struct LocationPatch {
     /// Link to a health focus_place: absent → unchanged, `null` → unlink, id → link.
     #[serde(default, deserialize_with = "double_option")]
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
-    pub health_place_id: Option<Option<i64>>,
+    pub health_place_id: Option<Option<PlaceId>>,
 }
 
 fn room_by_default() -> bool {

@@ -2,6 +2,7 @@
 //! exercise module (read a `String` column, convert; write `as_db()`).
 
 use anyhow::{Result, anyhow};
+use coach_pacing::domain::EquipmentId;
 use serde::Serialize;
 
 macro_rules! db_str {
@@ -49,7 +50,7 @@ db_str!(Category {
 #[cfg_attr(feature = "ts", ts(export))]
 pub struct Equipment {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
-    pub id: i64,
+    pub id: EquipmentId,
     pub slug: String,
     pub name: String,
     pub category: Category,
@@ -67,7 +68,8 @@ pub struct Equipment {
 
 #[derive(sqlx::FromRow)]
 pub(crate) struct EquipmentRow {
-    pub id: i64,
+    #[sqlx(try_from = "i64")]
+    pub id: EquipmentId,
     pub slug: String,
     pub name: String,
     pub category: String,

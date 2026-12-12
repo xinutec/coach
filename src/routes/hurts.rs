@@ -12,30 +12,28 @@ use crate::pacing::hurts::{self, Report};
 use crate::session::AuthUser;
 use crate::state::AppState;
 
-async fn say(app: &AppState, user: &str, id: i64, report: Report) -> Result<StatusCode, AppError> {
+async fn say(
+    app: &AppState,
+    user: &str,
+    id: ExerciseId,
+    report: Report,
+) -> Result<StatusCode, AppError> {
     if ex_repo::get(&app.pool, id).await?.is_none() {
         return Err(AppError::NotFound);
     }
-    hurts::record(
-        &app.pool,
-        user,
-        ExerciseId(id),
-        report,
-        Utc::now().naive_utc(),
-    )
-    .await?;
+    hurts::record(&app.pool, user, id, report, Utc::now().naive_utc()).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn unsay(
     app: &AppState,
     user: &str,
-    id: i64,
+    id: ExerciseId,
     report: Report,
     days: i64,
 ) -> Result<StatusCode, AppError> {
     let from = Utc::now().naive_utc() - Duration::days(days);
-    hurts::take_back(&app.pool, user, ExerciseId(id), report, from).await?;
+    hurts::take_back(&app.pool, user, id, report, from).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -43,7 +41,7 @@ async fn unsay(
 pub async fn report(
     State(app): State<AppState>,
     AuthUser(user): AuthUser,
-    Path(id): Path<i64>,
+    Path(id): Path<ExerciseId>,
 ) -> Result<StatusCode, AppError> {
     say(&app, &user.user_id, id, Report::Hurts).await
 }
@@ -52,7 +50,7 @@ pub async fn report(
 pub async fn take_back(
     State(app): State<AppState>,
     AuthUser(user): AuthUser,
-    Path(id): Path<i64>,
+    Path(id): Path<ExerciseId>,
 ) -> Result<StatusCode, AppError> {
     unsay(&app, &user.user_id, id, Report::Hurts, HURT_REST_DAYS).await
 }
@@ -61,7 +59,7 @@ pub async fn take_back(
 pub async fn too_hard(
     State(app): State<AppState>,
     AuthUser(user): AuthUser,
-    Path(id): Path<i64>,
+    Path(id): Path<ExerciseId>,
 ) -> Result<StatusCode, AppError> {
     say(&app, &user.user_id, id, Report::TooHard).await
 }
@@ -70,7 +68,7 @@ pub async fn too_hard(
 pub async fn take_back_too_hard(
     State(app): State<AppState>,
     AuthUser(user): AuthUser,
-    Path(id): Path<i64>,
+    Path(id): Path<ExerciseId>,
 ) -> Result<StatusCode, AppError> {
     unsay(&app, &user.user_id, id, Report::TooHard, TOO_HARD_REST_DAYS).await
 }

@@ -25,7 +25,7 @@ use coach::pacing::ability::{self, Confidence};
 use coach::pacing::types::SetRec;
 use coach::pacing::{engine, service};
 use coach::workout::repo as workout_repo;
-use coach_pacing::domain::{ExerciseId, SetId};
+use coach_pacing::domain::ExerciseId;
 
 /// The morning we evaluate each training day at (local). Inside a default
 /// training window, and before the imported sets (stamped midday), so a day's
@@ -84,8 +84,8 @@ async fn main() -> Result<()> {
     let mut sets: Vec<SetRec> = raw
         .iter()
         .map(|w| SetRec {
-            id: SetId(w.id),
-            exercise_id: ExerciseId(w.exercise_id),
+            id: w.id,
+            exercise_id: w.exercise_id,
             logged_at: to_local(w.logged_at),
             reps: w.reps,
             load_kg: w.load_kg,

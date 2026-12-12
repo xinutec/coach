@@ -220,7 +220,9 @@ async fn every_read_path_runs() {
         .await
         .unwrap();
     location::repo::list(pool, u).await.unwrap();
-    location::repo::by_health_place(pool, u, 1).await.unwrap();
+    location::repo::by_health_place(pool, u, health_api::v1::PlaceId(1))
+        .await
+        .unwrap();
 
     // Every seeded exercise carries an image blob; fetching one exercises the
     // blob path (content type + etag) that the sheet's picture depends on.
@@ -308,7 +310,7 @@ async fn a_verdict_is_computed_from_a_real_location_and_real_history() {
             pool,
             u,
             &NewSet {
-                exercise_id: ex_id.get(),
+                exercise_id: ex_id,
                 reps: Some(8),
                 load_kg: Some(10.0),
                 hold_s: None,
@@ -508,13 +510,13 @@ async fn the_bests_before_today_read_back_from_real_sets() {
     let bests = workout_repo::bests_before(pool, u, Utc::now().naive_utc())
         .await
         .unwrap();
-    let e1rm = bests[&ExerciseId(lift)].e1rm.unwrap();
+    let e1rm = bests[&lift].e1rm.unwrap();
     assert!(
         (e1rm - 48.0).abs() < 1e-9,
         "40 x 6 is the stronger set: {e1rm}"
     );
-    assert_eq!(bests[&ExerciseId(reps)].reps, Some(12));
-    assert_eq!(bests[&ExerciseId(hold)].hold_s, Some(45));
+    assert_eq!(bests[&reps].reps, Some(12));
+    assert_eq!(bests[&hold].hold_s, Some(45));
     assert!(
         workout_repo::bests_before(pool, u, at)
             .await
@@ -596,7 +598,7 @@ async fn a_catalog_correction_reaches_an_already_seeded_row() {
     sqlx::query("UPDATE exercises SET demo_url = ?, cue = ? WHERE id = ?")
         .bind("https://youtube.be/wrong")
         .bind("stale cue")
-        .bind(before.id)
+        .bind(before.id.get())
         .execute(&pool)
         .await
         .unwrap();
@@ -688,7 +690,7 @@ async fn an_unchanged_catalog_short_circuits_the_seed() {
     let id = first_id(&pool).await;
 
     sqlx::query("UPDATE exercises SET cue = 'untouched-by-a-noop-seed' WHERE id = ?")
-        .bind(id)
+        .bind(id.get())
         .execute(&pool)
         .await
         .unwrap();
@@ -714,7 +716,7 @@ async fn a_rendered_still_carries_its_credit_and_a_photograph_none() {
 
     // A stale credit, and a gate that has to look again, as a catalog edit forces.
     sqlx::query("UPDATE exercises SET image_credit = NULL, image_credit_url = NULL WHERE id = ?")
-        .bind(render)
+        .bind(render.get())
         .execute(&pool)
         .await
         .unwrap();
@@ -738,7 +740,7 @@ async fn a_rendered_still_carries_its_credit_and_a_photograph_none() {
     assert!(photo.image_credit.is_none());
 }
 
-async fn first_id(pool: &MySqlPool) -> i64 {
+async fn first_id(pool: &MySqlPool) -> ExerciseId {
     ex_repo::list(pool, false).await.unwrap()[0].id
 }
 
@@ -809,7 +811,7 @@ async fn a_picture_added_later_reaches_an_existing_movement() {
     // The movement has been in the catalog for months, and the picture is only now
     // taken: delete the blob and re-seed, which is that situation exactly.
     sqlx::query("DELETE FROM exercise_images WHERE exercise_id = ?")
-        .bind(id)
+        .bind(id.get())
         .execute(&pool)
         .await
         .unwrap();
@@ -859,7 +861,7 @@ async fn a_re_rendered_loop_gets_a_new_version() {
     sqlx::query(
         "UPDATE exercise_loops SET bytes = 'old', etag = REPEAT('0', 64) WHERE exercise_id = ?",
     )
-    .bind(id)
+    .bind(id.get())
     .execute(&pool)
     .await
     .unwrap();
@@ -1008,7 +1010,7 @@ async fn a_wrong_set_can_be_found_from_the_card_and_removed() {
     // reason the card has to be able to reach back to it.
     let log = |load: f64, reps: i32, days_ago: i64| {
         let ns = NewSet {
-            exercise_id: ex_id.get(),
+            exercise_id: ex_id,
             reps: Some(reps),
             load_kg: Some(load),
             hold_s: None,
@@ -1043,15 +1045,14 @@ async fn a_wrong_set_can_be_found_from_the_card_and_removed() {
         .and_then(|e| e.estimate_from)
         .expect("the estimate must name the set it came from");
     assert_eq!(
-        src.set_id.get(),
-        bogus.id,
+        src.set_id, bogus.id,
         "the card pointed at the wrong set — removing it would delete honest history"
     );
     assert_eq!(src.load_kg, Some(100.0));
 
     // Removing it is what the button does; the next verdict re-derives.
     assert!(
-        workout_repo::soft_delete(pool, u, src.set_id.get())
+        workout_repo::soft_delete(pool, u, src.set_id)
             .await
             .unwrap(),
         "the set the card offered to remove could not be removed"
@@ -1067,8 +1068,7 @@ async fn a_wrong_set_can_be_found_from_the_card_and_removed() {
         .and_then(|e| e.estimate_from);
     if let Some(a) = after {
         assert_ne!(
-            a.set_id.get(),
-            bogus.id,
+            a.set_id, bogus.id,
             "the removed set still defines the estimate"
         );
         assert_eq!(

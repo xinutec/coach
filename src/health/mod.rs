@@ -19,6 +19,7 @@ use health_api::v1;
 use serde::{Deserialize, Serialize};
 
 use crate::config::HealthLink;
+use health_api::v1::PlaceId;
 
 /// Venue categories (health's coarse OSM class) that aren't training places, so
 /// coach hides them from the link picker. Everything else — leisure (parks,
@@ -32,7 +33,7 @@ const NON_TRAINING_CATEGORIES: &[&str] = &["food", "errand", "transport"];
 #[cfg_attr(feature = "ts", ts(export))]
 pub struct DetectedPlace {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
-    pub id: i64,
+    pub id: PlaceId,
     pub label: String,
     pub amenity_label: Option<String>,
     /// Whether health considers this a recognisable place (a specific Home/Work
@@ -120,7 +121,7 @@ pub async fn places(http: &reqwest::Client, link: &HealthLink) -> Vec<DetectedPl
 }
 
 /// The id of the place the owner is in now, or `None` (also on any failure).
-pub async fn current_place(http: &reqwest::Client, link: &HealthLink) -> Option<i64> {
+pub async fn current_place(http: &reqwest::Client, link: &HealthLink) -> Option<PlaceId> {
     match get::<Option<v1::CurrentPlace>>(http, link, v1::PLACE_NOW, &[]).await {
         Ok(v) => v.map(|p| p.id),
         Err(e) => {

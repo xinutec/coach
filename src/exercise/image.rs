@@ -2,6 +2,7 @@
 //! image route with an ETag for cheap client caching.
 
 use anyhow::Result;
+use coach_pacing::domain::ExerciseId;
 use sqlx::MySqlPool;
 
 pub struct ImageBlob {
@@ -10,10 +11,10 @@ pub struct ImageBlob {
     pub etag: String,
 }
 
-pub async fn get(pool: &MySqlPool, exercise_id: i64) -> Result<Option<ImageBlob>> {
+pub async fn get(pool: &MySqlPool, exercise_id: ExerciseId) -> Result<Option<ImageBlob>> {
     let row = sqlx::query!(
         "SELECT content_type, bytes, etag FROM exercise_images WHERE exercise_id = ?",
-        exercise_id
+        exercise_id.get()
     )
     .fetch_optional(pool)
     .await?;
@@ -30,7 +31,7 @@ pub async fn get(pool: &MySqlPool, exercise_id: i64) -> Result<Option<ImageBlob>
 /// received permanent, so a corrected render could never reach the app.
 pub async fn upsert(
     pool: &MySqlPool,
-    exercise_id: i64,
+    exercise_id: ExerciseId,
     content_type: &str,
     bytes: &[u8],
     etag: &str,
@@ -42,7 +43,7 @@ pub async fn upsert(
          ON DUPLICATE KEY UPDATE \
            content_type = VALUES(content_type), bytes = VALUES(bytes), \
            byte_size = VALUES(byte_size), etag = VALUES(etag)",
-        exercise_id,
+        exercise_id.get(),
         content_type,
         bytes,
         byte_size,

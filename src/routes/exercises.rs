@@ -14,6 +14,7 @@ use crate::exercise::repo;
 use crate::exercise::types::{Exercise, ExerciseDetail};
 use crate::session::AuthUser;
 use crate::state::AppState;
+use coach_pacing::domain::ExerciseId;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -35,7 +36,7 @@ pub async fn list(
 pub async fn detail(
     State(app): State<AppState>,
     AuthUser(_user): AuthUser,
-    Path(id): Path<i64>,
+    Path(id): Path<ExerciseId>,
 ) -> Result<Json<ExerciseDetail>, AppError> {
     repo::detail(&app.pool, id)
         .await?
@@ -80,7 +81,7 @@ fn blob_response(
 pub async fn image(
     State(app): State<AppState>,
     AuthUser(_user): AuthUser,
-    Path(id): Path<i64>,
+    Path(id): Path<ExerciseId>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
     let Some(img) = image::get(&app.pool, id).await? else {
@@ -101,7 +102,7 @@ pub async fn image(
 pub async fn demo_loop(
     State(app): State<AppState>,
     AuthUser(_user): AuthUser,
-    Path(id): Path<i64>,
+    Path(id): Path<ExerciseId>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
     let Some(clip) = animation::get(&app.pool, id).await? else {

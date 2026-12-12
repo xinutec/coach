@@ -4,6 +4,7 @@
 //! Named `animation` because `loop` is a Rust keyword.
 
 use anyhow::Result;
+use coach_pacing::domain::ExerciseId;
 use sqlx::MySqlPool;
 
 pub struct LoopBlob {
@@ -12,10 +13,10 @@ pub struct LoopBlob {
     pub etag: String,
 }
 
-pub async fn get(pool: &MySqlPool, exercise_id: i64) -> Result<Option<LoopBlob>> {
+pub async fn get(pool: &MySqlPool, exercise_id: ExerciseId) -> Result<Option<LoopBlob>> {
     let row = sqlx::query!(
         "SELECT content_type, bytes, etag FROM exercise_loops WHERE exercise_id = ?",
-        exercise_id
+        exercise_id.get()
     )
     .fetch_optional(pool)
     .await?;
@@ -32,7 +33,7 @@ pub async fn get(pool: &MySqlPool, exercise_id: i64) -> Result<Option<LoopBlob>>
 /// land.
 pub async fn upsert(
     pool: &MySqlPool,
-    exercise_id: i64,
+    exercise_id: ExerciseId,
     content_type: &str,
     bytes: &[u8],
     etag: &str,
@@ -44,7 +45,7 @@ pub async fn upsert(
          ON DUPLICATE KEY UPDATE \
            content_type = VALUES(content_type), bytes = VALUES(bytes), \
            byte_size = VALUES(byte_size), etag = VALUES(etag)",
-        exercise_id,
+        exercise_id.get(),
         content_type,
         bytes,
         byte_size,

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use anyhow::{Result, anyhow};
 use chrono::NaiveDateTime;
-use coach_pacing::domain::ExerciseId;
+use coach_pacing::domain::{ExerciseId, SetId};
 use sqlx::MySqlPool;
 
 use crate::pacing::types::Best;
@@ -22,7 +22,7 @@ pub async fn create(pool: &MySqlPool, user_id: &str, n: &ValidSet) -> Result<Wor
          VALUES (?, ?, COALESCE(?, UTC_TIMESTAMP()), ?, ?, ?, ?, ?, ?)",
     )
     .bind(user_id)
-    .bind(n.exercise_id)
+    .bind(n.exercise_id.get())
     .bind(n.logged_at)
     .bind(c.reps)
     .bind(c.load_kg)
@@ -32,17 +32,17 @@ pub async fn create(pool: &MySqlPool, user_id: &str, n: &ValidSet) -> Result<Wor
     .bind(&n.note)
     .execute(pool)
     .await?;
-    get(pool, user_id, crate::db::inserted_id(&res)?)
+    get(pool, user_id, SetId(crate::db::inserted_id(&res)?))
         .await?
         .ok_or_else(|| anyhow!("set vanished after insert"))
 }
 
-pub async fn get(pool: &MySqlPool, user_id: &str, id: i64) -> Result<Option<WorkoutSet>> {
+pub async fn get(pool: &MySqlPool, user_id: &str, id: SetId) -> Result<Option<WorkoutSet>> {
     Ok(sqlx::query_as::<_, WorkoutSet>(
         "SELECT id, exercise_id, logged_at, reps, load_kg, hold_s, distance_m, rpe, note \
          FROM workout_sets WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
     )
-    .bind(id)
+    .bind(id.get())
     .bind(user_id)
     .fetch_optional(pool)
     .await?)
@@ -89,7 +89,8 @@ pub async fn bests_before(
 ) -> Result<BTreeMap<ExerciseId, Best>> {
     #[derive(sqlx::FromRow)]
     struct Row {
-        exercise_id: i64,
+        #[sqlx(try_from = "i64")]
+        exercise_id: ExerciseId,
         e1rm: Option<f64>,
         reps: Option<i64>,
         hold_s: Option<i64>,
@@ -113,7 +114,7 @@ pub async fn bests_before(
         .into_iter()
         .map(|r| {
             (
-                ExerciseId(r.exercise_id),
+                r.exercise_id,
                 Best {
                     e1rm: r.e1rm,
                     reps: r.reps.and_then(|n| i32::try_from(n).ok()),
@@ -125,12 +126,12 @@ pub async fn bests_before(
 }
 
 /// Soft-delete a set. Returns false if nothing matched (wrong user / already gone).
-pub async fn soft_delete(pool: &MySqlPool, user_id: &str, id: i64) -> Result<bool> {
+pub async fn soft_delete(pool: &MySqlPool, user_id: &str, id: SetId) -> Result<bool> {
     let res = sqlx::query(
         "UPDATE workout_sets SET deleted_at = NOW() \
          WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
     )
-    .bind(id)
+    .bind(id.get())
     .bind(user_id)
     .execute(pool)
     .await?;

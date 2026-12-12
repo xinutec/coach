@@ -26,7 +26,8 @@ use super::types::{
     Best, ExerciseInfo, GroupMeta, Kit, PacingInput, PacingNow, PacingSettings, Readiness, SetRec,
     SuggestionKind,
 };
-use coach_pacing::domain::{EquipmentId, ExerciseId, GroupId, SetId};
+use crate::location::types::LocationId;
+use coach_pacing::domain::{EquipmentId, ExerciseId, GroupId};
 
 /// How far back to load set history: about as far as the ability model's decay
 /// reaches before it floors, so a returning athlete's recent-ish PRs count.
@@ -63,7 +64,7 @@ pub struct PacingContext {
 pub async fn context(
     pool: &MySqlPool,
     user_id: &str,
-    location_id: Option<i64>,
+    location_id: Option<LocationId>,
 ) -> Result<PacingContext> {
     let s = settings_repo::get(pool, user_id).await?;
     let tz: Tz = s.timezone.parse().unwrap_or(chrono_tz::Europe::London);
@@ -103,10 +104,8 @@ pub async fn context(
         None => HashMap::new(),
     };
     let equipment = equipment_repo::list(pool).await?;
-    let equipment_names: BTreeMap<EquipmentId, String> = equipment
-        .iter()
-        .map(|e| (EquipmentId(e.id), e.name.clone()))
-        .collect();
+    let equipment_names: BTreeMap<EquipmentId, String> =
+        equipment.iter().map(|e| (e.id, e.name.clone())).collect();
     // Which kit actually *carries* the weight. A bench and a pull-up bar are needed
     // for a dumbbell bench press and a weighted chin-up, but you don't load them —
     // asking what weights are registered for a bench is a category error.
@@ -117,7 +116,7 @@ pub async fn context(
     let bears_load: BTreeSet<EquipmentId> = equipment
         .iter()
         .filter(|e| e.weighted)
-        .map(|e| EquipmentId(e.id))
+        .map(|e| e.id)
         .collect();
 
     let equip_by_ex = ex_repo::equipment_by_exercise(pool).await?;
@@ -126,10 +125,7 @@ pub async fn context(
         .await?
         .into_iter()
         .map(|e| {
-            let equipment = equip_by_ex
-                .get(&ExerciseId(e.id))
-                .cloned()
-                .unwrap_or_default();
+            let equipment = equip_by_ex.get(&e.id).cloned().unwrap_or_default();
             // Skill = the catalog flag (gymnastic ring/parallette work) or any
             // hold (isometrics are skill-biased).
             let is_skill = e.skill || e.metric == Metric::Hold;
@@ -141,7 +137,7 @@ pub async fn context(
                 None => e.name.clone(),
             };
             ExerciseInfo {
-                id: ExerciseId(e.id),
+                id: e.id,
                 name,
                 // The bare base name is the movement family: variations share it.
                 family: e.name,
@@ -152,10 +148,7 @@ pub async fn context(
                 is_power: e.power,
                 warmup: e.warmup,
                 equipment,
-                groups: groups_by_ex
-                    .get(&ExerciseId(e.id))
-                    .cloned()
-                    .unwrap_or_default(),
+                groups: groups_by_ex.get(&e.id).cloned().unwrap_or_default(),
             }
         })
         .collect();
@@ -165,7 +158,7 @@ pub async fn context(
     let implements_by_ex: HashMap<ExerciseId, i32> = ex_repo::list(pool, false)
         .await?
         .into_iter()
-        .map(|e| (ExerciseId(e.id), e.implements))
+        .map(|e| (e.id, e.implements))
         .collect();
     let mut exercise_loads: BTreeMap<ExerciseId, Vec<f64>> = BTreeMap::new();
     let mut short_kit: Vec<(EquipmentId, i32)> = Vec::new(); // (equipment, implements needed)
@@ -331,7 +324,7 @@ pub fn input_from(
 pub async fn now(
     pool: &MySqlPool,
     user_id: &str,
-    location_id: Option<i64>,
+    location_id: Option<LocationId>,
     readiness: Option<Readiness>,
     readiness_history: BTreeMap<NaiveDate, Readiness>,
 ) -> Result<PacingNow> {
@@ -350,8 +343,8 @@ pub async fn now(
     let history: Vec<SetRec> = raw
         .iter()
         .map(|w| SetRec {
-            id: SetId(w.id),
-            exercise_id: ExerciseId(w.exercise_id),
+            id: w.id,
+            exercise_id: w.exercise_id,
             logged_at: to_local(w.logged_at),
             reps: w.reps,
             load_kg: w.load_kg,

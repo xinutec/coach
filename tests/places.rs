@@ -2,10 +2,11 @@
 //! that aren't clearly non-training venues (see `DetectedPlace::is_trainable`).
 
 use coach::health::DetectedPlace;
+use health_api::v1::PlaceId;
 
 fn place(id: i64, named: bool, category: Option<&str>) -> DetectedPlace {
     DetectedPlace {
-        id,
+        id: PlaceId(id),
         label: "x".to_string(),
         amenity_label: None,
         named,
@@ -53,5 +54,5 @@ fn filtering_keeps_only_the_trainable() {
         .filter(DetectedPlace::is_trainable)
         .map(|p| p.id)
         .collect();
-    assert_eq!(kept, vec![1, 3]);
+    assert_eq!(kept, vec![PlaceId(1), PlaceId(3)]);
 }

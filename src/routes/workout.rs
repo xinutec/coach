@@ -12,6 +12,7 @@ use crate::session::AuthUser;
 use crate::state::AppState;
 use crate::workout::repo;
 use crate::workout::types::{NewSet, WorkoutSet};
+use coach_pacing::domain::SetId;
 
 /// POST /api/sets → log a set.
 ///
@@ -80,7 +81,7 @@ pub async fn list(
 pub async fn delete(
     State(app): State<AppState>,
     AuthUser(user): AuthUser,
-    Path(id): Path<i64>,
+    Path(id): Path<SetId>,
 ) -> Result<StatusCode, AppError> {
     if repo::soft_delete(&app.pool, &user.user_id, id).await? {
         Ok(StatusCode::NO_CONTENT)

@@ -745,8 +745,8 @@ async fn main() -> Result<()> {
     let mut hist: Vec<SetRec> = raw
         .iter()
         .map(|w| SetRec {
-            id: SetId(w.id),
-            exercise_id: ExerciseId(w.exercise_id),
+            id: w.id,
+            exercise_id: w.exercise_id,
             logged_at: to_local(w.logged_at),
             reps: w.reps,
             load_kg: w.load_kg,

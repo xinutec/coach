@@ -7,6 +7,12 @@ use serde::Serialize;
 // reasons over them); re-exported for the DB rows below.
 pub use coach_pacing::domain::{MuscleRole, Region};
 
+/// A row in `muscles`: its own type, so it cannot be passed where another
+/// number is meant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, sqlx::Type, Serialize)]
+#[sqlx(transparent)]
+pub struct MuscleId(pub i64);
+
 /// A muscle, with its group + region denormalized for display.
 #[derive(Clone, Debug, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -14,7 +20,7 @@ pub use coach_pacing::domain::{MuscleRole, Region};
 #[cfg_attr(feature = "ts", ts(export))]
 pub struct Muscle {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
-    pub id: i64,
+    pub id: MuscleId,
     pub slug: String,
     pub name: String,
     pub group: String,
@@ -24,7 +30,7 @@ pub struct Muscle {
 
 #[derive(sqlx::FromRow)]
 pub(crate) struct MuscleRow {
-    pub id: i64,
+    pub id: MuscleId,
     pub slug: String,
     pub name: String,
     pub group: String,

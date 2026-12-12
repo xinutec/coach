@@ -59,7 +59,7 @@ pub async fn list(pool: &MySqlPool, include_inactive: bool) -> Result<Vec<Exerci
     rows.into_iter().map(Exercise::try_from).collect()
 }
 
-pub async fn get(pool: &MySqlPool, id: i64) -> Result<Option<Exercise>> {
+pub async fn get(pool: &MySqlPool, id: ExerciseId) -> Result<Option<Exercise>> {
     sqlx::query_as!(
         ExerciseListRow,
         "SELECT e.id, e.slug, e.name, e.variation, e.pattern, e.metric, e.unilateral as `unilateral!: bool`, \
@@ -69,7 +69,7 @@ pub async fn get(pool: &MySqlPool, id: i64) -> Result<Option<Exercise>> {
             FROM exercise_equipment xe JOIN equipment eq ON eq.id = xe.equipment_id \
             WHERE xe.exercise_id = e.id) AS equipment_csv, \
          (SELECT LEFT(i.etag, 16) FROM exercise_images i WHERE i.exercise_id = e.id) AS image_version FROM exercises e WHERE e.id = ?",
-        id
+        id.get()
     )
     .fetch_optional(pool)
     .await?
@@ -77,7 +77,7 @@ pub async fn get(pool: &MySqlPool, id: i64) -> Result<Option<Exercise>> {
     .transpose()
 }
 
-pub async fn detail(pool: &MySqlPool, id: i64) -> Result<Option<ExerciseDetail>> {
+pub async fn detail(pool: &MySqlPool, id: ExerciseId) -> Result<Option<ExerciseDetail>> {
     let Some(row) = sqlx::query_as!(
         ExerciseDetailRow,
         "SELECT e.id, e.slug, e.name, e.variation, e.pattern, e.metric, e.position, \
@@ -89,7 +89,7 @@ pub async fn detail(pool: &MySqlPool, id: i64) -> Result<Option<ExerciseDetail>>
                   AS loop_version, \
                 e.image_credit, e.image_credit_url \
          FROM exercises e WHERE e.id = ?",
-        id
+        id.get()
     )
     .fetch_optional(pool)
     .await?
@@ -103,7 +103,7 @@ pub async fn detail(pool: &MySqlPool, id: i64) -> Result<Option<ExerciseDetail>>
         " FROM exercise_equipment xe JOIN equipment eq ON eq.id = xe.equipment_id \
           WHERE xe.exercise_id = ? ORDER BY eq.category, eq.name"
     ))
-    .bind(id)
+    .bind(id.get())
     .fetch_all(pool)
     .await?
     .into_iter()
@@ -117,7 +117,7 @@ pub async fn detail(pool: &MySqlPool, id: i64) -> Result<Option<ExerciseDetail>>
          WHERE xm.exercise_id = ? \
          ORDER BY FIELD(xm.role, 'primary','secondary','stabilizer'), m.name",
     )
-    .bind(id)
+    .bind(id.get())
     .fetch_all(pool)
     .await?
     .into_iter()
