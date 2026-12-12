@@ -9,7 +9,7 @@
         "type_info": {
           "type": "VarString",
           "flags": "NOT_NULL | NO_DEFAULT_VALUE",
-          "collation": 45,
+          "collation": 224,
           "max_size": 256
         },
         "origin": {
@@ -41,7 +41,7 @@
         "type_info": {
           "type": "String",
           "flags": "NOT_NULL | NO_DEFAULT_VALUE",
-          "collation": 45,
+          "collation": 224,
           "max_size": 256
         },
         "origin": {

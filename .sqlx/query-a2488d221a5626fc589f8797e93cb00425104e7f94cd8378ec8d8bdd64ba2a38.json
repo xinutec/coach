@@ -25,7 +25,7 @@
         "type_info": {
           "type": "VarString",
           "flags": "NOT_NULL | UNIQUE_KEY | NO_DEFAULT_VALUE",
-          "collation": 45,
+          "collation": 224,
           "max_size": 256
         },
         "origin": {
@@ -41,7 +41,7 @@
         "type_info": {
           "type": "VarString",
           "flags": "NOT_NULL | NO_DEFAULT_VALUE",
-          "collation": 45,
+          "collation": 224,
           "max_size": 512
         },
         "origin": {
@@ -57,7 +57,7 @@
         "type_info": {
           "type": "VarString",
           "flags": "",
-          "collation": 45,
+          "collation": 224,
           "max_size": 256
         },
         "origin": {
@@ -73,7 +73,7 @@
         "type_info": {
           "type": "String",
           "flags": "NOT_NULL | ENUM | NO_DEFAULT_VALUE",
-          "collation": 45,
+          "collation": 224,
           "max_size": 16
         },
         "origin": {
@@ -89,7 +89,7 @@
         "type_info": {
           "type": "String",
           "flags": "NOT_NULL | ENUM | NO_DEFAULT_VALUE",
-          "collation": 45,
+          "collation": 224,
           "max_size": 68
         },
         "origin": {
@@ -217,7 +217,7 @@
         "type_info": {
           "type": "Blob",
           "flags": "",
-          "collation": 45,
+          "collation": 224,
           "max_size": 16777216
         },
         "origin": "Expression"
@@ -228,7 +228,7 @@
         "type_info": {
           "type": "VarString",
           "flags": "",
-          "collation": 45,
+          "collation": 224,
           "max_size": 64
         },
         "origin": "Expression"
