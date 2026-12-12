@@ -199,6 +199,7 @@ in  { name = "coach"
         , name = "frontend unit tests"
         , cwd = "frontend"
         , argv = G.inDevShell [ "pnpm", "test" ]
+        , report = Some G.Report.Ng
         , env = G.nonInteractive # G.oneAngularWorker
         , timeout_s = 1800
         }
